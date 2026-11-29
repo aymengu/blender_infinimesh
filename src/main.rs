@@ -38,6 +38,7 @@ const FOV_Y: f32 = std::f32::consts::FRAC_PI_4;
 const SPH_P: i32 = 200; // sphere: 6*200*200 = 240000 patches -> 129T tris at level 14
 const NOISE_AMP: f32 = 0.03;
 const DISP_CLAMP: f32 = 0.3;
+mod theme;
 const OVERLAY_CAP: usize = 524_288;
 const STAT_BASE: usize = 50;
 const ARGS_U32: usize = 56;
@@ -4155,29 +4156,29 @@ impl Ui {
     }
 
     fn header(&mut self, x: f32, y: f32, w: f32, label: &str, right: Option<&str>, pad: f32) {
-        self.fill(x, y, w, 26.0, 0x232529, 1.0);
-        self.fill(x, y, w, 1.0, 0x2a2c31, 1.0);
-        self.fill(x, y + 25.0, w, 1.0, 0x2a2c31, 1.0);
-        self.textc(x + pad, y + 13.0, 11.0, label, 0x9aa0aa);
+        self.fill(x, y, w, 26.0, theme::HEADER_BG, 1.0);
+        self.fill(x, y, w, 1.0, theme::BORDER, 1.0);
+        self.fill(x, y + 25.0, w, 1.0, theme::BORDER, 1.0);
+        self.textc(x + pad, y + 13.0, 11.0, label, theme::TEXT_DIM);
         if let Some(r) = right {
-            self.textr(x + w - pad, y + 13.0, 11.0, r, 0x9aa0aa);
+            self.textr(x + w - pad, y + 13.0, 11.0, r, theme::TEXT_DIM);
         }
     }
 
     fn slider(&mut self, x: f32, y: f32, w: f32, label: &str, val: &str, frac: f32, accent: u32) {
-        self.textc(x, y + 7.5, 12.0, label, 0xdcdfe4);
+        self.textc(x, y + 7.5, 12.0, label, theme::TEXT);
         self.textr(x + w, y + 7.5, 12.0, val, accent);
-        self.fill(x, y + 21.0, w, 4.0, 0x2c2e34, 1.0);
+        self.fill(x, y + 21.0, w, 4.0, theme::WIDGET, 1.0);
         self.fill(x, y + 21.0, w * frac.clamp(0.0, 1.0), 4.0, accent, 1.0);
     }
 
     fn toggle(&mut self, x: f32, y: f32, w: f32, label: &str, on: bool, a: Action, accent: u32) {
-        self.textc(x, y + 15.0, 12.0, label, 0xdcdfe4);
+        self.textc(x, y + 15.0, 12.0, label, theme::TEXT);
         let tx = x + w - 32.0;
         let ty = y + 7.0;
-        self.fill(tx, ty, 32.0, 16.0, if on { accent } else { 0x3a3d45 }, 1.0);
+        self.fill(tx, ty, 32.0, 16.0, if on { accent } else { theme::WIDGET }, 1.0);
         let kx = if on { tx + 32.0 - 2.0 - 12.0 } else { tx + 2.0 };
-        self.fill(kx, ty + 2.0, 12.0, 12.0, if on { 0x04101f } else { 0xdcdfe4 }, 1.0);
+        self.fill(kx, ty + 2.0, 12.0, 12.0, if on { theme::TEXT_SEL } else { theme::TEXT }, 1.0);
         self.hot(x, y, w, 30.0, a);
     }
 
@@ -4221,7 +4222,7 @@ impl Ui {
         if sel {
             self.fill(x - 1.0, y - 1.0, side + 2.0, side + 2.0, accent, 1.0);
         }
-        self.fill(x, y, side, side, if sel { accent } else { 0x34373e }, 1.0);
+        self.fill(x, y, side, side, if sel { accent } else { theme::WIDGET_OUTLINE }, 1.0);
         let n = 10usize;
         let cs = (side - 2.0) / n as f32;
         let a = [0xdcu32, 0xdf, 0xe4];
@@ -6732,13 +6733,13 @@ impl State {
             srgb: self.config.format.is_srgb(),
             buttons: Vec::new(),
         };
-        let accent = 0x3d9bffu32;
-        let txt = 0xdcdfe4u32;
-        let dim = 0x9aa0aau32;
-        let brd = 0x2a2c31u32;
-        let panel = 0x1b1c1fu32;
+        let accent = theme::ACCENT;
+        let txt = theme::TEXT;
+        let dim = theme::TEXT_DIM;
+        let brd = theme::BORDER;
+        let panel = theme::PANEL_BG;
         let bgc = {
-            let b = ui.c(0x17181b, 1.0);
+            let b = ui.c(theme::VIEWPORT_BG, 1.0);
             wgpu::Color { r: b[0] as f64, g: b[1] as f64, b: b[2] as f64, a: 1.0 }
         };
         let top = menu_h;
@@ -6766,7 +6767,7 @@ impl State {
             let x0 = vx_l;
             let y0 = vy_l;
             let hud_h = 297.0f32;
-            ui.fill(x0, y0, hw, hud_h, 0x141517, 0.94);
+            ui.fill(x0, y0, hw, hud_h, theme::MENU_BG, 0.94);
             ui.fill(x0 + hw - 1.0, y0, 1.0, hud_h, brd, 1.0);
             ui.fill(x0, y0 + hud_h - 1.0, hw, 1.0, brd, 1.0);
             let px = x0 + 14.0;
@@ -6774,7 +6775,7 @@ impl State {
             let mut y = y0 + 14.0;
             let fps_s = format!("{:.1}", fps);
             let fw = ui.tw(&fps_s, 24.0);
-            ui.textc(px, y + 15.0, 24.0, &fps_s, 0xffb454);
+            ui.textc(px, y + 15.0, 24.0, &fps_s, theme::ORANGE);
             ui.textc(px + fw + 8.0, y + 15.0, 11.0, "FPS", dim);
             ui.textr(pr, y + 15.0, 12.0, &format!("{:.2} ms", self.ema * 1000.0), txt);
             y += 30.0 + 12.0;
@@ -6824,14 +6825,14 @@ impl State {
             let sy0 = vy_l + 12.0;
             let bh = 28.0f32;
             ui.fill(sx0, sy0, total + 2.0, bh + 2.0, brd, 1.0);
-            ui.fill(sx0 + 1.0, sy0 + 1.0, total, bh, 0x141517, 0.94);
+            ui.fill(sx0 + 1.0, sy0 + 1.0, total, bh, theme::MENU_BG, 0.94);
             let mut bx = sx0 + 1.0;
             for (i, l) in labels.iter().enumerate() {
                 let on = cur == i;
                 if on {
                     ui.fill(bx, sy0 + 1.0, widths[i], bh, accent, 1.0);
                 }
-                ui.textc(bx + 12.0, sy0 + 1.0 + bh / 2.0, 11.0, *l, if on { 0x04101f } else { txt });
+                ui.textc(bx + 12.0, sy0 + 1.0 + bh / 2.0, 11.0, *l, if on { theme::TEXT_SEL } else { txt });
                 ui.hot(bx, sy0 + 1.0, widths[i], bh, Action::SetView(i as u32));
                 bx += widths[i];
             }
@@ -6842,7 +6843,7 @@ impl State {
             let (cr, cu) = self.cam.basis();
             let gx = vx_l + 300.0 + 28.0;
             let gy = vy_l + vh_l - 14.0 - 28.0;
-            let axes = [(Vec3::X, 0xe5604fu32), (Vec3::Y, 0x6fcf6f), (Vec3::Z, 0x3d9bff)];
+            let axes = [(Vec3::X, theme::AXIS_X), (Vec3::Y, theme::AXIS_Y), (Vec3::Z, theme::AXIS_Z)];
             for (a, col) in axes {
                 let ex = a.dot(cr) * 24.0;
                 let ey = -a.dot(cu) * 24.0;
@@ -6860,7 +6861,7 @@ impl State {
             let bh_ = 1.0 + 6.0 * 2.0 + 14.0;
             let bx = vx_l + vw_l - bw_;
             let by = vy_l + vh_l - bh_;
-            ui.fill(bx, by, bw_, bh_, 0x141517, 0.94);
+            ui.fill(bx, by, bw_, bh_, theme::MENU_BG, 0.94);
             ui.fill(bx, by, bw_, 1.0, brd, 1.0);
             ui.fill(bx, by, 1.0, bh_, brd, 1.0);
             ui.textc(bx + 13.0, by + 14.0, 11.0, l1, dim);
@@ -6882,9 +6883,9 @@ impl State {
                 let bx = 12.0 + i as f32 * (bwt + 1.0);
                 let by = y + 12.0;
                 let on = self.brush_mode == *id;
-                ui.fill(bx, by, bwt, 59.0, if on { accent } else { 0x34373e }, 1.0);
-                ui.fill(bx + 1.0, by + 1.0, bwt - 2.0, 57.0, if on { accent } else { 0x26282d }, 1.0);
-                let fg = if on { 0x04101f } else { txt };
+                ui.fill(bx, by, bwt, 59.0, if on { accent } else { theme::WIDGET_OUTLINE }, 1.0);
+                ui.fill(bx + 1.0, by + 1.0, bwt - 2.0, 57.0, if on { accent } else { theme::WIDGET }, 1.0);
+                let fg = if on { theme::TEXT_SEL } else { txt };
                 let ix = bx + (bwt - 20.0) / 2.0;
                 let iy = by + 10.0;
                 ui.icon(i, ix, iy, fg);
@@ -6916,7 +6917,7 @@ impl State {
                 ui.swatch(i, sx, y + 12.0, side, i == 0, accent);
             }
             let by = y + 12.0 + side + 10.0;
-            ui.dashed(12.0, by, iw, 36.0, 0x3a3d45);
+            ui.dashed(12.0, by, iw, 36.0, theme::WIDGET);
             ui.textc(12.0 + 11.0, by + 18.0, 11.0, "Drop PNG / JPG to load alpha", dim);
             y += 12.0 + side + 10.0 + 36.0 + 12.0;
 
@@ -6966,8 +6967,8 @@ impl State {
             ui.slider(ix, y, iwr, "Max level", &format!("{} / {}", self.lmax, MAX_LEVEL), lf, accent);
             y += 25.0 + 10.0;
             let bw2 = (iwr - 4.0) / 2.0;
-            ui.button(ix, y, bw2, 31.0, "Subdiv +", 0x26282d, Some(0x34373e), txt, 12.0, Action::SubdivUp);
-            ui.button(ix + bw2 + 4.0, y, bw2, 31.0, "Subdiv −", 0x26282d, Some(0x34373e), txt, 12.0, Action::SubdivDown);
+            ui.button(ix, y, bw2, 31.0, "Subdiv +", theme::WIDGET, Some(theme::WIDGET_OUTLINE), txt, 12.0, Action::SubdivUp);
+            ui.button(ix + bw2 + 4.0, y, bw2, 31.0, "Subdiv −", theme::WIDGET, Some(theme::WIDGET_OUTLINE), txt, 12.0, Action::SubdivDown);
             y += 31.0 + 10.0;
             ui.toggle(ix, y, iwr, "Auto subdiv (zoom raises level)", self.auto_subdiv, Action::ToggleAuto, accent);
             y += 30.0 + 12.0;
@@ -7029,28 +7030,28 @@ impl State {
                 let mut y = hy + 26.0 + 12.0;
                 let total = pc.max(1) as f32;
                 let rows = [
-                    ("Patches total", pc as u64, 0x5b6472u32),
-                    ("Frustum", st[STAT_BASE] as u64, 0x5b6472),
-                    ("Normal cone", st[STAT_BASE + 1] as u64, 0x5b6472),
+                    ("Patches total", pc as u64, theme::NEUTRAL),
+                    ("Frustum", st[STAT_BASE] as u64, theme::NEUTRAL),
+                    ("Normal cone", st[STAT_BASE + 1] as u64, theme::NEUTRAL),
                     ("Occlusion · drawn", st[STAT_BASE + 2] as u64, accent),
-                    ("Dropped (list full)", st[STAT_BASE + 3] as u64, 0xd9534f),
-                    ("Stack/queue full", st[STAT_BASE + 4] as u64, 0xd9534f),
-                    ("Guard / rounds left", st[STAT_BASE + 5] as u64, 0xd9534f),
+                    ("Dropped (list full)", st[STAT_BASE + 3] as u64, theme::RED),
+                    ("Stack/queue full", st[STAT_BASE + 4] as u64, theme::RED),
+                    ("Guard / rounds left", st[STAT_BASE + 5] as u64, theme::RED),
                 ];
                 let mut rows = rows.to_vec();
                 if self.phase2 {
-                    rows.push(("Phase 2 · Hi-Z rejected", self.phase2_stats[1] as u64, 0x5b6472u32));
+                    rows.push(("Phase 2 · Hi-Z rejected", self.phase2_stats[1] as u64, theme::NEUTRAL));
                     rows.push(("Phase 2 · recovered tiles", self.phase2_stats[0] as u64, accent));
                 }
                 if self.ctrl_v2 {
                     rows.push(("Ctrl v2 · LOD scale x100", (self.lod_scale * 100.0) as u64, accent));
                     rows.push(("Ctrl v2 · drawn quads", self.ctrl_dq as u64, accent));
-                    rows.push(("Ctrl v2 · scale step x1000 (pop proxy)", (self.ctrl_step * 1000.0) as u64, 0x5b6472u32));
+                    rows.push(("Ctrl v2 · scale step x1000 (pop proxy)", (self.ctrl_step * 1000.0) as u64, theme::NEUTRAL));
                 }
                 for (l, n, col) in rows.iter() {
                     ui.textc(ix, y + 7.0, 12.0, l, txt);
                     ui.textr(ix + iwc, y + 7.0, 12.0, &commas(*n), txt);
-                    ui.fill(ix, y + 14.0 + 5.0, iwc, 4.0, 0x2c2e34, 1.0);
+                    ui.fill(ix, y + 14.0 + 5.0, iwc, 4.0, theme::WIDGET, 1.0);
                     ui.fill(ix, y + 14.0 + 5.0, iwc * (*n as f32 / total).clamp(0.0, 1.0), 4.0, *col, 1.0);
                     y += 23.0 + 10.0;
                 }
@@ -7072,7 +7073,7 @@ impl State {
                 for l in 0..4usize {
                     let n = lvl_cnt[l];
                     ui.textc(ix, y + 7.0, 12.0, &format!("L{}", l), dim);
-                    ui.fill(bar_x, y + 4.0, bar_w, 6.0, 0x2c2e34, 1.0);
+                    ui.fill(bar_x, y + 4.0, bar_w, 6.0, theme::WIDGET, 1.0);
                     if n > 0 {
                         let fr = ((n as f32).log10() / mx).clamp(0.02, 1.0);
                         ui.fill(bar_x, y + 4.0, bar_w * fr, 6.0, accent, 1.0);
@@ -7119,13 +7120,13 @@ impl State {
                         ex = ix;
                         ey += 32.0;
                     }
-                    ui.button(ex, ey, bwid, 28.0, lab, 0x26282d, Some(0x34373e), txt, 11.0, *a);
+                    ui.button(ex, ey, bwid, 28.0, lab, theme::WIDGET, Some(theme::WIDGET_OUTLINE), txt, 11.0, *a);
                     ex += bwid + 4.0;
                 }
                 y = ey + 28.0 + 12.0;
                 let bw2 = (iwc - 4.0) / 2.0;
-                ui.button(ix, y, bw2, 31.0, "Save .mpz", accent, None, 0x04101f, 12.0, Action::SaveMpz);
-                ui.button(ix + bw2 + 4.0, y, bw2, 31.0, "Load .mpz", 0x26282d, Some(0x34373e), txt, 12.0, Action::LoadMpz);
+                ui.button(ix, y, bw2, 31.0, "Save .mpz", accent, None, theme::TEXT_SEL, 12.0, Action::SaveMpz);
+                ui.button(ix + bw2 + 4.0, y, bw2, 31.0, "Load .mpz", theme::WIDGET, Some(theme::WIDGET_OUTLINE), txt, 12.0, Action::LoadMpz);
             }
         }
 
