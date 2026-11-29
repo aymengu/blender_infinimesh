@@ -171,3 +171,4 @@ Reading: in this CPU model the lifted pass spends the budget the edge pass freed
 MMB drag orbits, Shift+MMB pans, Ctrl+MMB zooms (vertical drag, down = out). Left/right drag fallbacks are unchanged; while sculpt/deform is active left drag belongs to the tool and right drag orbits. Decision logic lives in src/drag_nav.rs (unit-tested).
 
 - 2026-11-29 - theme::shade/hover/pressed: pure per-channel lighten/darken helpers for widget states; hover = +12%, pressed = -12%. - claude-pqih
+- 2026-11-29 - tests/theme_guard.rs: UI color calls (fill/textc/textr/line/dashed/slider/toggle/button/icon/swatch/c) outside src/theme.rs must not carry 0xRRGGBB literals; the scanner is unit-tested. - claude-qzpt
