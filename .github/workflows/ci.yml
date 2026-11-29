@@ -2,7 +2,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, master]
   merge_group:
 concurrency:
   group: ci-${{ github.ref }}

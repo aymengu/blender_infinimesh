@@ -1,17 +1,17 @@
 # QUICK card: read only this (about 1 minute). Full rules: AGENTS.md, docs/FAILSAFE.md (only if something below is unclear).
 
-> **SOLO MODE (active while `scripts/SOLO_MODE` exists).** One agent works on this repo. There is no second reviewer:
-> the `review-gate` check passes by itself, `factory.py` does not require it, you may review/merge your own PRs.
-> Instead, before `ready`: run `factory.py diff`, open the cited files yourself and compare, run `factory.py check`.
-> Still never push to main and never merge red CI. Abandoned drafts of earlier cut-off accounts: take them over (`next` does).
+> **MULTI-AGENT MODE (default; `scripts/SOLO_MODE` absent).** 2-3 agents work at the same time. Read `docs/MULTI_AGENT.md` (1 minute):
+> unique `AGENT_NAME`, one claim at a time, new code in new modules, rebase on conflicts, a different agent reviews your PR.
+> If `scripts/SOLO_MODE` exists, only one agent runs: self-review via `factory.py diff` + `factory.py check`. Either way: never push to the base branch, never merge red CI.
+> Ready-to-paste prompt for new agents: `docs/AGENT_PROMPT.md`.
 
 Scope: this repo only (infinimesh: GPU-driven procedural subdivision viewport + sculpt, wgpu/winit).
-Not a Blender port. Do not read or copy Blender source. Focus: performance, sculpt mode, precision, editable-detail storage.
+UI goal: look and behave like Blender (clean-room: never read or copy Blender source). Focus: Blender-like UI that works, performance (millions of polygons), sculpt mode, precision, editable-detail storage.
 
 ## Start (any Claude, same prompt)
 ```
 export GH_TOKEN=<token>  AGENT_NAME=claude-<4 random chars>      # unique name, lowercase
-git clone https://github.com/aymenguentri1/infinimesh && cd infinimesh
+git clone https://github.com/aymenguentri1/blender_infinimesh && cd blender_infinimesh
 python3 scripts/factory.py next        # prints exactly ONE action. Do it. Then run `next` again. Repeat forever.
 ```
 `next` decides: fix broken main > fix my PRs > merge green PRs > (multi-agent: review) > resume a stale task >
@@ -27,7 +27,7 @@ start N | checkpoint PR --step 2/5 --done .. --next .. | check | ready PR | diff
 4. Push + `checkpoint` after every finished step. You can be cut off any second; unpushed work is lost work.
 5. Secrets never go in files, commits, issues or comments.
 6. Engine invariants (AGENTS.md section 7) are law: Rust `Uniforms` == WGSL `struct U`; `lists` packing in cull.wgsl == decode in shader.wgsl; edge-level/snap logic stays crack-free. Shader edits must keep `cargo test` (tests/shaders.rs, naga validation) green.
-7. No new dependency, no third-party code, no Blender code (license undecided). Ideas from papers are fine, implement them yourself and note the source in `docs/DECISIONS.md`.
+7. No new dependency without the owner's OK (allowed so far: wgpu, winit, glam, bytemuck, pollster, image, fontdue), no third-party code, no Blender code (Blender is GPL; this is a clean-room look-alike). The bundled Inter font (OFL) is the only third-party asset. Ideas from papers are fine, implement them yourself and note the source in `docs/DECISIONS.md`.
 
 ## Token budget rules (the factory must be cheap)
 - NEVER cat/read src/main.rs whole (230 KB). Use `python3 scripts/code_map.py src/main.rs` then read ranges. Read `docs/ARCHITECTURE.md` once instead of exploring.

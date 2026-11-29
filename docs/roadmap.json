@@ -17,6 +17,47 @@
   "note": "S-size"
  },
  {
+  "key": "ui-theme",
+  "title": "Blender-look theme: match colors, spacing, widget metrics against owner screenshots",
+  "dirs": [
+   "src/theme.rs",
+   "src/main.rs"
+  ],
+  "note": "colors only via src/theme.rs; clean-room, no Blender source; needs screenshots from the owner"
+ },
+ {
+  "key": "ui-widgets",
+  "title": "Blender-look widgets: rounded buttons, sliders, checkboxes, dropdowns, 20px rows, hover/press states",
+  "dirs": [
+   "src/ui/"
+  ],
+  "note": "new module, pure layout logic with unit tests; each widget must be clickable and keyboard-usable"
+ },
+ {
+  "key": "ui-areas",
+  "title": "Areas and headers: editor-type dropdown, menu bar, collapsible panels, area borders",
+  "dirs": [
+   "src/ui/"
+  ],
+  "note": "one component per PR"
+ },
+ {
+  "key": "ui-viewport-nav",
+  "title": "Viewport navigation like Blender: orbit/pan/zoom, numpad views, gizmo, shading modes",
+  "dirs": [
+   "src/"
+  ],
+  "note": "behaviour from the public manual, not from source"
+ },
+ {
+  "key": "ui-audit",
+  "title": "Audit every existing button/panel: fix or remove the ones that do nothing",
+  "dirs": [
+   "src/"
+  ],
+  "note": "list findings in the issue, one fix per PR"
+ },
+ {
   "key": "layout-tests",
   "title": "Pure-function and layout tests (list encoding round trip, Uniforms vs struct U, level math)",
   "dirs": [
