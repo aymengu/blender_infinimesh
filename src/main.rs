@@ -41,6 +41,7 @@ const NOISE_AMP: f32 = 0.03;
 const DISP_CLAMP: f32 = 0.3;
 mod patchgrid;
 mod theme;
+mod shading_mode;
 mod obj;
 use obj::*;
 mod lod;
@@ -6108,13 +6109,7 @@ impl State {
         // view mode switcher
         {
             let labels = ["Shaded", "Wireframe", "LOD heat"];
-            let cur = if self.wire {
-                1
-            } else if self.heat {
-                2
-            } else {
-                0
-            };
+            let cur = shading_mode::ShadingMode::from_flags(self.wire, self.heat).index() as usize;
             let widths: Vec<f32> = labels.iter().map(|l| ui.tw(*l, 11.0) + 24.0).collect();
             let total: f32 = widths.iter().sum();
             let sx0 = vx_l + vw_l - 12.0 - total - 2.0;
@@ -6810,6 +6805,10 @@ impl ApplicationHandler for App {
                         }
                         KeyCode::KeyX => s.reset_sculpt = true,
                         KeyCode::KeyZ if s.ctrl => s.undo(),
+                        KeyCode::KeyZ => {
+                            let m = shading_mode::ShadingMode::from_flags(s.wire, s.heat).next(s.wire_supported);
+                            s.apply(Action::SetView(m.index()));
+                        }
                         KeyCode::F5 => s.save_sculpt(),
                         KeyCode::F9 => s.load_sculpt(),
                         KeyCode::F10 => s.apply(Action::SaveMpz),
