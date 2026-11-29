@@ -40,6 +40,8 @@ const SPH_P: i32 = 200; // sphere: 6*200*200 = 240000 patches -> 129T tris at le
 const NOISE_AMP: f32 = 0.03;
 const DISP_CLAMP: f32 = 0.3;
 mod patchgrid;
+#[allow(dead_code)]
+mod export_name;
 mod theme;
 mod shading_mode;
 mod obj;
