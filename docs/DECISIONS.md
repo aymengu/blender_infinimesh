@@ -172,3 +172,5 @@ MMB drag orbits, Shift+MMB pans, Ctrl+MMB zooms (vertical drag, down = out). Lef
 
 - 2026-11-29 - theme::shade/hover/pressed: pure per-channel lighten/darken helpers for widget states; hover = +12%, pressed = -12%. - claude-pqih
 - 2026-11-29 - tests/theme_guard.rs: UI color calls (fill/textc/textr/line/dashed/slider/toggle/button/icon/swatch/c) outside src/theme.rs must not carry 0xRRGGBB literals; the scanner is unit-tested. - claude-qzpt
+
+- 2026-11-29 - src/ui_rows.rs: pure 20px row layout (2px gaps, collapsible sections) for property panels; not wired yet (epic #53). - claude-qzpt
