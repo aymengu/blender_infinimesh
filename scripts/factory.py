@@ -130,7 +130,7 @@ def cmd_start(a):
     c = api("POST", f"/issues/{n}/comments", {"body": f"{kind} agent={name} branch={branch}"})
     cs = comments(n); start = 0
     for k, x in enumerate(cs):
-        if x["user"]["login"].endswith("[bot]") and re.match(r"(STALE|RELEASED):", x["body"]): start = k + 1
+        if (x["user"]["login"].endswith("[bot]") and re.match(r"STALE:", x["body"])) or re.match(r"\s*RELEASED\b", x["body"]): start = k + 1
     claims = [x for x in cs[start:] if re.match(r"\s*(CLAIM|TAKEOVER) agent=", x["body"])]
     win = min(claims, key=lambda x: (x["created_at"], x["id"]))
     if win["id"] != c["id"]:
