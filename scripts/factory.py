@@ -100,16 +100,9 @@ def cmd_next(a):
         if bad or ch: finish(f"FIX #{p['number']}: {'CI red: ' + ','.join(bad) if bad else 'reviewer asked for changes: ' + ch[:300]}. Fix on your own branch and push; reviewers re-check after your push.")
     for p in mine:
         if p["draft"]: finish(f"CONTINUE #{p['number']} ({p['title']}): your open draft PR. Read its CHECKPOINT comments, keep going, `factory.py checkpoint` after each step, `factory.py check` then `factory.py ready {p['number']}` when done.")
-    ready = [p for p in prs if not p["draft"]]
-    cache = {p["number"]: checks(p["head"]["sha"]) for p in ready}
-    for p in sorted(ready, key=lambda x: x["number"]):
-        if all(cache[p["number"]].get(r) == "success" for r in REQUIRED): finish(f"MERGE #{p['number']}: `python3 scripts/factory.py merge {p['number']}` (approved and green).")
-    for p in sorted(ready, key=lambda x: x["number"]):
-        if SOLO or author_of(p) in (name, None): continue
-        st = cache[p["number"]]
-        if st.get("review-gate") == "success" or st.get("build-test") == "failure" or changes_pending(p): continue
-        finish(f"REVIEW #{p['number']} ({p['title']}): `python3 scripts/factory.py diff {p['number']}`, open the cited files, compare, `cargo test` if unsure, then "
-            f"`factory.py review {p['number']} --paths <repo paths you opened>` or `--changes \"<specifics>\"`.")
+    # owner rule: only ever act on my own PRs; other agents' PRs are off limits (no merge, no review)
+    for p in sorted([p for p in mine if not p["draft"]], key=lambda x: x["number"]):
+        finish(f"MERGE #{p['number']}: self-review (`factory.py diff {p['number']}`), then `python3 scripts/factory.py merge {p['number']}` (it waits for CI).")
     issues = [i for i in pages("/issues?state=open&labels=status:stale") if "pull_request" not in i]
     if issues: finish(f"TAKEOVER #{issues[0]['number']} ({issues[0]['title']}): `python3 scripts/factory.py start {issues[0]['number']}` (resumes the abandoned branch).")
     av = [i for i in pages("/issues?state=open&labels=status:available") if "pull_request" not in i and "epic" not in labels(i)]
@@ -145,9 +138,9 @@ def cmd_start(a):
     for l in ("status:available", "status:stale"):
         call("DELETE", f"/issues/{n}/labels/{urllib.request.quote(l)}")
     api("POST", f"/issues/{n}/labels", {"labels": ["status:claimed"]})
-    git("fetch", "-q", "origin"); base = f"origin/{old['head']['ref']}" if old else f"origin/{base()}"
+    git("fetch", "-q", "origin"); bref = f"origin/{old['head']['ref']}" if old else f"origin/{base()}"
     if old: git("fetch", "-q", "origin", old["head"]["ref"])
-    git("checkout", "-q", "-b", branch, base)
+    git("checkout", "-q", "-b", branch, bref)
     git("-c", f"user.name={name}", "-c", "user.email=noreply@anthropic.com", "commit", "-q", "--allow-empty", "-m", f"wip: {'resume' if old else 'start'} #{n}")
     git("push", "-q", "origin", branch)
     refs = cited_paths(i["body"]); body = (f"Closes #{n}\n" + (f"Resumes #{old['number']}\n" if old else "") +
