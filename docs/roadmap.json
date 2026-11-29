@@ -1,0 +1,328 @@
+[
+ {
+  "key": "modularize",
+  "title": "Split src/main.rs into modules (mechanical, no behaviour change)",
+  "dirs": [
+   "src/"
+  ],
+  "note": "first; moves only, PR title 'refactor:' + label no-behaviour-change; order: camera, bounds+patchgrid, mesh build/refine, export, ui, sculpt, state"
+ },
+ {
+  "key": "rename",
+  "title": "Rename mega-poly to infinimesh (crate, window title, strings)",
+  "dirs": [
+   "src/",
+   "Cargo.toml"
+  ],
+  "note": "S-size"
+ },
+ {
+  "key": "layout-tests",
+  "title": "Pure-function and layout tests (list encoding round trip, Uniforms vs struct U, level math)",
+  "dirs": [
+   "src/",
+   "tests/"
+  ],
+  "note": "CI has no GPU: tests are the proof"
+ },
+ {
+  "key": "vertex-cost",
+  "title": "Cheaper displacement sampling in the vertex shader",
+  "dirs": [
+   "src/shader.wgsl",
+   "src/brush.wgsl"
+  ],
+  "note": "fewer taps, hardware-filtered storage, baked normals; measure drawn quads/ms"
+ },
+ {
+  "key": "cull-workqueue",
+  "title": "Culling: node work queue instead of per-thread DFS stack",
+  "dirs": [
+   "src/cull.wgsl"
+  ],
+  "note": "multi-pass with indirect dispatch; keep the lists encoding stable"
+ },
+ {
+  "key": "two-phase-occlusion",
+  "title": "Two-phase Hi-Z occlusion (re-test after rebuild)",
+  "dirs": [
+   "src/cull.wgsl",
+   "src/hiz.wgsl"
+  ],
+  "note": "removes popping on fast camera moves"
+ },
+ {
+  "key": "sparse-displacement",
+  "title": "Sparse hierarchical displacement storage (page table, variable resolution, eviction)",
+  "dirs": [
+   "src/main.rs",
+   "src/brush.wgsl",
+   "src/shader.wgsl"
+  ],
+  "note": "biggest limit on how much can be edited; plan in small steps"
+ },
+ {
+  "key": "gpu-picking",
+  "title": "GPU patch-id/uv pick buffer for sculpt and picking",
+  "dirs": [
+   "src/main.rs",
+   "src/shader.wgsl"
+  ],
+  "note": "picks the displaced surface instead of the cage"
+ },
+ {
+  "key": "undo-delta",
+  "title": "Incremental undo (stroke journal) instead of whole-tile slots",
+  "dirs": [
+   "src/main.rs",
+   "src/brush.wgsl"
+  ],
+  "note": "UNDO_SLOTS=256 whole-tile copies run out fast"
+ },
+ {
+  "key": "micro-raster",
+  "title": "Compute rasteriser for pixel-sized quads (visibility buffer)",
+  "dirs": [
+   "src/shader.wgsl",
+   "src/cull.wgsl"
+  ],
+  "note": "research first, keep behind a toggle"
+ },
+ {
+  "key": "limit-surface",
+  "title": "Exact subdivision (limit surface) evaluation",
+  "dirs": [
+   "src/common.wgsl",
+   "src/main.rs"
+  ],
+  "note": "replaces the blended bilinear/tangent patch; must stay crack-free on shared edges"
+ },
+ {
+  "key": "disp-seams",
+  "title": "Verify and fix displacement continuity across patch borders",
+  "dirs": [
+   "src/brush.wgsl",
+   "src/shader.wgsl"
+  ],
+  "note": "unverified risk, write a test or a debug view first"
+ },
+ {
+  "key": "multidraw",
+  "title": "Collapse the 10 per-level indirect draws",
+  "dirs": [
+   "src/main.rs",
+   "src/shader.wgsl"
+  ],
+  "note": "only if the wgpu feature is available; fall back otherwise"
+ },
+ {
+  "key": "precision",
+  "title": "Precision at extreme zoom (patch-local coordinates, beyond level 24)",
+  "dirs": [
+   "src/cull.wgsl",
+   "src/common.wgsl",
+   "src/shader.wgsl"
+  ],
+  "note": "SHADER_MAX_LEVEL=24 comes from exact f32 tile indices"
+ },
+ {
+  "key": "refine-parallel",
+  "title": "Faster base-mesh refinement (parallel or GPU Catmull-Clark)",
+  "dirs": [
+   "src/main.rs"
+  ],
+  "note": "refine_mesh is single-threaded and HashMap based"
+ },
+ {
+  "key": "sage-sculpt-descriptors",
+  "title": "SAGE: compute geom_err/frequency descriptors from sculpted tiles",
+  "dirs": [
+   "src/main.rs"
+  ],
+  "note": "GO from DECISIONS #224: one disp_level_errors pass per edited tile; measure its cost; lookahead oracle as test reference"
+ },
+ {
+  "key": "sage-blend-toggle",
+  "title": "SAGE: default-off global patch blend 0.25 toggle",
+  "dirs": [
+   "src/common.wgsl",
+   "src/main.rs"
+  ],
+  "note": "GO from DECISIONS #216: one Uniforms/struct U field, eval_pos edge-locality kept; needs screenshot/normal check"
+ },
+ {
+  "key": "sage-encode-timing",
+  "title": "Measure per-pass CPU encode time and per-stage GPU time",
+  "dirs": [
+   "src/main.rs"
+  ],
+  "note": "DECISIONS #231 NO-GO needs these numbers; timestamp queries only if the adapter has them"
+ },
+ {
+  "key": "sage-bench-modes",
+  "title": "Reproducible benchmark modes A-F with fixed camera path",
+  "dirs": [
+   "src/main.rs",
+   "docs/DECISIONS.md"
+  ],
+  "note": "mission section 9; identical conditions; never claim unmeasured gains"
+ },
+ {
+  "key": "sage-pop-audit",
+  "title": "SAGE bench: explain mode A pop=0 and make pop comparable across modes",
+  "dirs": [
+   "src/bench.rs",
+   "src/main.rs"
+  ],
+  "note": "DECISIONS bench run: A pop 0 uninvestigated; A refines hidden patches, B-F re-enter at level 0; area-weighted pop, tested"
+ },
+ {
+  "key": "sage-gpu-complexity",
+  "title": "SAGE: GPU per-patch complexity/importance pass (read-only stats, no behaviour change)",
+  "dirs": [
+   "src/cull.wgsl",
+   "src/main.rs"
+  ],
+  "note": "counts per level/importance bucket via existing STAT counters; no CPU readback in hot path"
+ },
+ {
+  "key": "sage-dashboard",
+  "title": "SAGE dashboard: heatmap display modes and per-patch inspector",
+  "dirs": [
+   "src/shader.wgsl",
+   "src/main.rs"
+  ],
+  "note": "display mode for error/importance/level; inspector explains priority terms of picked patch"
+ },
+ {
+  "key": "sage-step-lag",
+  "title": "SAGE temporal modes E/F: stop undershooting the budget (step limiter lag)",
+  "dirs": [
+   "src/main.rs"
+  ],
+  "note": "DECISIONS close-up: E/F use 66-80% of B's quads with 3-5x higher px error; try max_step by growth rate, equal-quads comparison vs B"
+ },
+ {
+  "key": "sage-f-vs-d",
+  "title": "SAGE mode F adds nothing over D after the lag fix: find a regime where temporal control helps",
+  "dirs": [
+   "src/main.rs",
+   "src/bench.rs"
+  ],
+  "note": "DECISIONS #324: F ~ D on the close-up cube (same pop_vis at budget 24). Sweep camera speed (frames per orbit) and max_step, report pop_vis and error at equal quads vs B; a non-cube model."
+ },
+ {
+  "key": "sage-bench-models",
+  "title": "SAGE bench on a second model (sphere and bumpy cage) and repeat runs",
+  "dirs": [
+   "src/bench.rs"
+  ],
+  "note": "all measured results come from one unit cube and one run; add generated sphere/bumpy OBJ inputs and a multi-run spread so conclusions do not rest on one scene"
+ },
+ {
+  "key": "sage-cull-caps",
+  "title": "Wire SAGE levels into the renderer: per-patch level cap buffer in cull (default off)",
+  "dirs": [
+   "src/cull.wgsl",
+   "src/main.rs",
+   "tests/shaders.rs"
+  ],
+  "note": "README: allocator is CPU-only, renderer runs the original path. Add a read-only caps[pid] buffer (default 0xFFFFFFFF = no cap) so cull limits d+lt to min(lmax, caps[pid]); fill it from the allocator in modes B-F; HUD shows capped patch count; flag off must be byte-identical. Cannot run a GPU in CI: naga validation + CPU model tests only."
+ },
+ {
+  "key": "sage-crack-consistent-caps",
+  "title": "SAGE caps must be crack-free on shared patch edges",
+  "dirs": [
+   "src/sage_caps.rs",
+   "src/cull.wgsl",
+   "src/main.rs",
+   "tests/shaders.rs"
+  ],
+  "note": "The merged caps path (key Y) caps patches independently; two patches sharing an edge compute edge levels with different capl, so cracks are possible where the wanted edge level exceeds the lower cap. Build a CPU edge table from cpu_quads (shared edge -> two patch ids), a pure pass that makes caps edge-consistent (never raises a patch above its allocator level, never exceeds budget), tests on cube/sphere cages that every shared edge has equal effective cap whenever the wanted level exceeds the lower cap, then count remaining mismatches in the HUD. Do not change edge_n, lv_of, snap. No claim of visual gain without measurement."
+ },
+ {
+  "key": "sage-caps-measure",
+  "title": "Measure what the caps path costs and saves (CPU model, bench CSV)",
+  "dirs": [
+   "src/bench.rs",
+   "src/sage_caps.rs",
+   "docs/DECISIONS.md"
+  ],
+  "note": "Caps path (key Y) is merged with an edge-consistency pass that flattens capped regions to their lowest cap. Measure it with the existing bench: quads and weighted error of plan_caps before vs after make_caps_edge_consistent on the builtin cube/sphere/bumpy cages and camera path, plus CPU ms of plan+pass per frame. Record in docs/DECISIONS.md with caveats; no gain claimed unless the numbers show it."
+ },
+ {
+  "key": "sage-caps-edge-aware",
+  "title": "Edge-aware caps: equalise only where the wanted edge level exceeds the lower cap",
+  "dirs": [
+   "src/sage_caps.rs",
+   "src/main.rs"
+  ],
+  "note": "make_caps_edge_consistent equalises every capped region to its lowest cap, which wastes detail. Compute the wanted level of each shared edge on the CPU from the cage (edge length in pixels, same formula as edge_n/lv_of, do not change them) and only lower a cap when wanted > lower cap. Pure function plus tests that equal-effective-level holds on every shared edge and quads never exceed the plain pass."
+ },
+ {
+  "key": "sage-caps-raise",
+  "title": "Edge pass that raises the lower cap when budget remains",
+  "dirs": [
+   "src/"
+  ],
+  "note": "Aware pass showed no gain over flattening (docs/DECISIONS.md 2026-11-29). Add a pure pass that, per violating shared edge, raises the lower cap by one if the quad budget still allows (benefit per quad), else lowers the higher one. Tests: budget never exceeded, 0 effective mismatches, err <= aware pass. Measure in the caps bench."
+ },
+ {
+  "key": "sage-cache-metrics",
+  "title": "Temporal cache hit rate and invalidation reason in the caps path",
+  "dirs": [
+   "src/"
+  ],
+  "note": "Count per frame how many patches keep their cap/level (hit) and why others change (camera motion, budget shift, sculpt edit). Pure function + CSV columns in the caps bench + HUD text. No claim of speedup, only the measured rate."
+ },
+ {
+  "key": "sage-descriptor",
+  "title": "Compact per-patch geometry intelligence descriptor",
+  "dirs": [
+   "src/"
+  ],
+  "note": "One 16-byte GPU-friendly struct per patch (curvature, error, importance, confidence, refinement state, source flag) packed/unpacked with round-trip tests, built from existing mesh_self_infos + measured errors; document precision in docs/DECISIONS.md."
+ },
+ {
+  "key": "sage-caps-raise-levels",
+  "title": "Raise plateau levels together with caps (spend budget freed by the edge pass)",
+  "dirs": [
+   "src/"
+  ],
+  "note": "raise_plateaus never fires because cap == allocator level (docs/DECISIONS.md 2026-11-29 plateau raise). Add a pass that raises plateau levels and caps together by one, benefit per quad, within the budget; effective mismatches must stay 0 and quads <= budget. Measure err vs aware in the caps bench; claim nothing unless the CSV shows lower error."
+ },
+ {
+  "key": "sage-lifted-mismatch",
+  "title": "Export and test crack-freedom of the lifted caps result",
+  "dirs": [
+   "src/"
+  ],
+  "note": "Lifted pass (docs/DECISIONS.md 2026-11-29 lifted plateau) reports err gain but the bench CSV has no mismatch column for it, so crack-freedom is not demonstrated. Add mismatch_lifted to CAPS_HEADER/run_caps_bench from the existing mismatches_lifted, a test that it is 0 on builtin cages at radius 2.5 and 0.9, and state the result in DECISIONS.md. Fix the pass if it is not 0."
+ },
+ {
+  "key": "sage-caps-skip-write",
+  "title": "Skip the caps buffer write when no cap word changed; report hit rate over capped patches",
+  "dirs": [
+   "src/"
+  ],
+  "note": "cap_cache_stats hit rate is inflated by hidden patches (docs/DECISIONS.md cap cache). Add a pure 'changed words' diff so the queue.write_buffer is skipped when nothing changed (or only the dirty range is written), and report the hit rate over patches capped in either frame. Measure skipped writes in the bench; claim no speedup without a GPU number."
+ },
+ {
+  "key": "sage-caps-lifted-live",
+  "title": "Use the lifted caps plan in the live SAGE caps path (default off toggle)",
+  "dirs": [
+   "src/main.rs",
+   "src/sage_caps.rs"
+  ],
+  "note": "Only after sage-lifted-mismatch proves 0 mismatches. Behind a separate runtime toggle next to the SAGE caps toggle; falls back to the plain path on any failure; HUD shows quads/mismatches for the lifted plan. State how the owner verifies (HUD row, key)."
+ },
+ {
+  "key": "sage-descriptor-gpu",
+  "title": "Upload the 16-byte patch descriptor to a GPU storage buffer (read-only, no behaviour change)",
+  "dirs": [
+   "src/",
+   "src/common.wgsl"
+  ],
+  "note": "Descriptor exists CPU-only (docs/DECISIONS.md 16 bytes). Add a storage buffer sized patch_count*16, written only when the mesh or caps plan changes, plus a WGSL decode helper with a Rust/WGSL round-trip test. Renderer does not read it yet; measure upload bytes per frame (must be 0 when idle)."
+ }
+]
