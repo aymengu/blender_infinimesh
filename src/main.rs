@@ -41,6 +41,8 @@ const NOISE_AMP: f32 = 0.03;
 const DISP_CLAMP: f32 = 0.3;
 mod patchgrid;
 mod theme;
+#[allow(dead_code)]
+mod drag_nav;
 mod shading_mode;
 mod obj;
 use obj::*;
