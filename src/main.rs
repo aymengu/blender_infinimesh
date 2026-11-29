@@ -79,6 +79,7 @@ struct Uniforms {
 struct OVert {
     pos: [f32; 2],
     col: [f32; 4],
+    uv: [f32; 2],
 }
 
 #[repr(C)]
@@ -1541,16 +1542,110 @@ struct Overlay {
 }
 
 impl Overlay {
+    /// Solid rect: samples the atlas' white block so rects and glyphs share one pipeline and one draw call.
     fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, c: [f32; 4]) {
+        let t = 1.0 / ATLAS_SIZE as f32;
+        self.quad(x, y, w, h, [t, t, t, t], c);
+    }
+
+    fn quad(&mut self, x: f32, y: f32, w: f32, h: f32, uv: [f32; 4], c: [f32; 4]) {
         let x0 = x / self.w * 2.0 - 1.0;
         let x1 = (x + w) / self.w * 2.0 - 1.0;
         let y0 = 1.0 - y / self.h * 2.0;
         let y1 = 1.0 - (y + h) / self.h * 2.0;
-        for p in [[x0, y0], [x0, y1], [x1, y1], [x0, y0], [x1, y1], [x1, y0]] {
-            self.v.push(OVert { pos: p, col: c });
+        let [u0, v0, u1, v1] = uv;
+        for (p, t) in [
+            ([x0, y0], [u0, v0]),
+            ([x0, y1], [u0, v1]),
+            ([x1, y1], [u1, v1]),
+            ([x0, y0], [u0, v0]),
+            ([x1, y1], [u1, v1]),
+            ([x1, y0], [u1, v0]),
+        ] {
+            self.v.push(OVert { pos: p, col: c, uv: t });
         }
     }
+}
 
+// ---------------------------------------------------------------------------------------------
+// UI font: Inter (SIL OFL, the typeface Blender's UI uses), rasterised with fontdue into an R8 atlas
+// ---------------------------------------------------------------------------------------------
+
+const FONT_TTF: &[u8] = include_bytes!("../assets/fonts/Inter-Regular.ttf");
+const ATLAS_SIZE: u32 = 1024;
+/// Inter's cap height as a fraction of the em, used to centre text vertically on a line.
+const INTER_CAP_H: f32 = 0.727;
+/// Set to true to fall back to the old 5x7 bitmap font.
+const USE_BITMAP_FONT: bool = false;
+
+#[derive(Clone, Copy)]
+struct GlyphInfo {
+    uv: [f32; 4],
+    w: f32,
+    h: f32,
+    xmin: f32,
+    ymin: f32,
+    adv: f32,
+}
+
+struct FontAtlas {
+    font: fontdue::Font,
+    pixels: Vec<u8>,
+    cache: std::collections::HashMap<(char, u32), GlyphInfo>,
+    pen_x: u32,
+    pen_y: u32,
+    row_h: u32,
+    dirty: bool,
+}
+
+impl FontAtlas {
+    fn new() -> Self {
+        let font = fontdue::Font::from_bytes(FONT_TTF, fontdue::FontSettings::default()).expect("Inter font");
+        let mut pixels = vec![0u8; (ATLAS_SIZE * ATLAS_SIZE) as usize];
+        // 2x2 white block at the origin for solid rects.
+        for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            pixels[(y * ATLAS_SIZE + x) as usize] = 255;
+        }
+        FontAtlas { font, pixels, cache: Default::default(), pen_x: 3, pen_y: 0, row_h: 0, dirty: true }
+    }
+
+    fn glyph(&mut self, ch: char, px: u32) -> GlyphInfo {
+        if let Some(g) = self.cache.get(&(ch, px)) {
+            return *g;
+        }
+        let (m, bmp) = self.font.rasterize(ch, px as f32);
+        let (gw, gh) = (m.width as u32, m.height as u32);
+        if self.pen_x + gw + 1 > ATLAS_SIZE {
+            self.pen_x = 0;
+            self.pen_y += self.row_h + 1;
+            self.row_h = 0;
+        }
+        let mut info = GlyphInfo { uv: [0.0; 4], w: gw as f32, h: gh as f32, xmin: m.xmin as f32, ymin: m.ymin as f32, adv: m.advance_width };
+        if gw > 0 && gh > 0 && self.pen_y + gh < ATLAS_SIZE {
+            for row in 0..gh {
+                let dst = ((self.pen_y + row) * ATLAS_SIZE + self.pen_x) as usize;
+                self.pixels[dst..dst + gw as usize].copy_from_slice(&bmp[(row * gw) as usize..((row + 1) * gw) as usize]);
+            }
+            let a = ATLAS_SIZE as f32;
+            info.uv = [self.pen_x as f32 / a, self.pen_y as f32 / a, (self.pen_x + gw) as f32 / a, (self.pen_y + gh) as f32 / a];
+            self.pen_x += gw + 1;
+            self.row_h = self.row_h.max(gh);
+            self.dirty = true;
+        } else {
+            info.w = 0.0; // atlas full: skip drawing rather than corrupt
+        }
+        self.cache.insert((ch, px), info);
+        info
+    }
+
+    fn kern(&self, a: char, b: char, px: u32) -> f32 {
+        self.font.horizontal_kern(a, b, px as f32).unwrap_or(0.0)
+    }
+}
+
+fn font_atlas() -> std::sync::MutexGuard<'static, FontAtlas> {
+    static F: std::sync::OnceLock<std::sync::Mutex<FontAtlas>> = std::sync::OnceLock::new();
+    F.get_or_init(|| std::sync::Mutex::new(FontAtlas::new())).lock().unwrap()
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -3949,12 +4044,56 @@ impl Ui {
         }
     }
 
+    /// Pixel size of the UI font for a logical font size.
+    fn font_px(&self, fs: f32) -> u32 {
+        (fs * self.k).round().max(6.0) as u32
+    }
+
     fn tw(&self, s: &str, fs: f32) -> f32 {
-        let t = self.ts(fs);
-        (s.chars().count() as f32 * 6.0 * t - t) / self.k
+        if USE_BITMAP_FONT {
+            let t = self.ts(fs);
+            return (s.chars().count() as f32 * 6.0 * t - t) / self.k;
+        }
+        let px = self.font_px(fs);
+        let mut f = font_atlas();
+        let mut w = 0.0f32;
+        let mut prev: Option<char> = None;
+        for ch in s.chars() {
+            if let Some(p) = prev {
+                w += f.kern(p, ch, px);
+            }
+            w += f.glyph(ch, px).adv;
+            prev = Some(ch);
+        }
+        w / self.k
     }
 
     fn textc(&mut self, x: f32, cy: f32, fs: f32, s: &str, hex: u32) {
+        if USE_BITMAP_FONT {
+            return self.textc_bitmap(x, cy, fs, s, hex);
+        }
+        let px = self.font_px(fs);
+        let col = self.c(hex, 1.0);
+        let baseline = (cy * self.k + px as f32 * INTER_CAP_H * 0.5).round();
+        let mut pen = (x * self.k).round();
+        let mut prev: Option<char> = None;
+        let mut f = font_atlas();
+        for ch in s.chars() {
+            if let Some(p) = prev {
+                pen += f.kern(p, ch, px);
+            }
+            let g = f.glyph(ch, px);
+            if g.w > 0.0 {
+                let gx = (pen + g.xmin).round();
+                let gy = baseline - g.ymin - g.h;
+                self.ov.quad(gx, gy, g.w, g.h, g.uv, col);
+            }
+            pen += g.adv;
+            prev = Some(ch);
+        }
+    }
+
+    fn textc_bitmap(&mut self, x: f32, cy: f32, fs: f32, s: &str, hex: u32) {
         let t = self.ts(fs);
         let px = (x * self.k).round();
         let py = (cy * self.k - 3.5 * t).round();
@@ -4219,15 +4358,21 @@ fn pick_present(modes: &[wgpu::PresentMode], vsync: bool) -> wgpu::PresentMode {
 }
 
 const OVERLAY_WGSL: &str = r#"
-struct VIn { @location(0) pos: vec2<f32>, @location(1) col: vec4<f32> };
-struct VOut { @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32> };
+struct VIn { @location(0) pos: vec2<f32>, @location(1) col: vec4<f32>, @location(2) uv: vec2<f32> };
+struct VOut { @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32>, @location(1) uv: vec2<f32> };
+@group(0) @binding(0) var atlas: texture_2d<f32>;
+@group(0) @binding(1) var atlas_s: sampler;
 @vertex fn vs(i: VIn) -> VOut {
   var o: VOut;
   o.p = vec4<f32>(i.pos, 0.0, 1.0);
   o.c = i.col;
+  o.uv = i.uv;
   return o;
 }
-@fragment fn fs(i: VOut) -> @location(0) vec4<f32> { return i.c; }
+@fragment fn fs(i: VOut) -> @location(0) vec4<f32> {
+  let a = textureSample(atlas, atlas_s, i.uv).r;
+  return vec4<f32>(i.c.rgb, i.c.a * a);
+}
 "#;
 
 // ---------------------------------------------------------------------------------------------
@@ -4251,6 +4396,8 @@ struct State {
 
     pipes: Vec<Option<wgpu::RenderPipeline>>,
     overlay_pipe: wgpu::RenderPipeline,
+    font_tex: wgpu::Texture,
+    font_bg: wgpu::BindGroup,
     cs_reset: wgpu::ComputePipeline,
     cs_cull: wgpu::ComputePipeline,
     cs_brush: wgpu::ComputePipeline,
@@ -4681,9 +4828,56 @@ impl State {
             label: Some("overlay"),
             source: wgpu::ShaderSource::Wgsl(OVERLAY_WGSL.into()),
         });
+        let font_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("font bgl"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+        let font_tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("font atlas"),
+            size: wgpu::Extent3d { width: ATLAS_SIZE, height: ATLAS_SIZE, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::R8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let font_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            mag_filter: wgpu::FilterMode::Nearest,
+            min_filter: wgpu::FilterMode::Nearest,
+            ..Default::default()
+        });
+        let font_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("font bg"),
+            layout: &font_bgl,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&font_tex.create_view(&Default::default())),
+                },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&font_sampler) },
+            ],
+        });
         let opl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: None,
-            bind_group_layouts: &[],
+            bind_group_layouts: &[&font_bgl],
             push_constant_ranges: &[],
         });
         let overlay_pipe = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -4696,7 +4890,7 @@ impl State {
                 buffers: &[wgpu::VertexBufferLayout {
                     array_stride: std::mem::size_of::<OVert>() as u64,
                     step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x4],
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x4, 2 => Float32x2],
                 }],
             },
             fragment: Some(wgpu::FragmentState {
@@ -4857,6 +5051,8 @@ impl State {
             hiz,
             pipes,
             overlay_pipe,
+            font_tex,
+            font_bg,
             cs_reset,
             cs_cull,
             cs_qreset,
@@ -6979,6 +7175,23 @@ impl State {
         self.buttons = ui.buttons;
         ov.v.truncate(OVERLAY_CAP);
         self.queue.write_buffer(&self.overlay_buf, 0, bytemuck::cast_slice(&ov.v));
+        {
+            let mut f = font_atlas();
+            if f.dirty {
+                self.queue.write_texture(
+                    wgpu::ImageCopyTexture {
+                        texture: &self.font_tex,
+                        mip_level: 0,
+                        origin: wgpu::Origin3d::ZERO,
+                        aspect: wgpu::TextureAspect::All,
+                    },
+                    &f.pixels,
+                    wgpu::ImageDataLayout { offset: 0, bytes_per_row: Some(ATLAS_SIZE), rows_per_image: Some(ATLAS_SIZE) },
+                    wgpu::Extent3d { width: ATLAS_SIZE, height: ATLAS_SIZE, depth_or_array_layers: 1 },
+                );
+                f.dirty = false;
+            }
+        }
 
         // ---- frame ----
         let frame = match self.surface.get_current_texture() {
@@ -7130,6 +7343,7 @@ impl State {
                 occlusion_query_set: None,
             });
             pass.set_pipeline(&self.overlay_pipe);
+            pass.set_bind_group(0, &self.font_bg, &[]);
             pass.set_vertex_buffer(0, self.overlay_buf.slice(..));
             pass.draw(0..ov.v.len() as u32, 0..1);
         }
@@ -11885,5 +12099,28 @@ mod bench_model_tests {
         let _ = std::fs::remove_file(&p);
         assert_eq!((f.pos.len(), f.quads.len()), (c.pos.len(), c.quads.len()));
         assert!(load_bench_model("/nonexistent/x.obj").is_err());
+    }
+}
+
+#[cfg(test)]
+mod font_tests {
+    use super::*;
+
+    #[test]
+    fn inter_atlas_basics() {
+        let mut f = FontAtlas::new();
+        // Solid-rect block is white.
+        assert_eq!(f.pixels[0], 255);
+        let o = f.glyph('o', 12);
+        assert!(o.w > 0.0 && o.h > 0.0 && o.adv > 4.0);
+        // Cached: second lookup must not consume more atlas space.
+        let pen = f.pen_x;
+        let _ = f.glyph('o', 12);
+        assert_eq!(f.pen_x, pen);
+        // Space has an advance but no bitmap.
+        let sp = f.glyph(' ', 12);
+        assert!(sp.adv > 0.0 && sp.w == 0.0);
+        // Proportional: 'i' is narrower than 'm'.
+        assert!(f.glyph('i', 12).adv < f.glyph('m', 12).adv);
     }
 }
