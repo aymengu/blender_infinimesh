@@ -6739,7 +6739,8 @@ impl ApplicationHandler for App {
                 el.create_window(
                     Window::default_attributes()
                         .with_title("infinimesh  |  GPU-driven subdivision viewport")
-                        .with_inner_size(LogicalSize::new(1600.0, 900.0)),
+                        .with_inner_size(LogicalSize::new(1600.0, 900.0))
+                        .with_maximized(true),
                 )
                 .unwrap(),
             );
