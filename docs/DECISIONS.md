@@ -169,3 +169,5 @@ Reading: in this CPU model the lifted pass spends the budget the edge pass freed
 - 2026-11-29 - theme::HUD_HIGHLIGHT (0xffcc33) replaces the last literal UI color in the brush-radius ring, so src/theme.rs is the only place with UI hex colors. - claude-pqih
 ## Viewport drag navigation
 MMB drag orbits, Shift+MMB pans, Ctrl+MMB zooms (vertical drag, down = out). Left/right drag fallbacks are unchanged; while sculpt/deform is active left drag belongs to the tool and right drag orbits. Decision logic lives in src/drag_nav.rs (unit-tested).
+
+- 2026-11-29 - theme::shade/hover/pressed: pure per-channel lighten/darken helpers for widget states; hover = +12%, pressed = -12%. - claude-pqih
