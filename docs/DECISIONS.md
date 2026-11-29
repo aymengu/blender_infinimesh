@@ -182,3 +182,4 @@ Pure `src/ui_slider.rs::value_from_drag`: drag dx/width maps to the full range, 
 - 2026-11-29 - src/ui_round.rs: rounded rect as non-overlapping 1px corner strips plus one middle rect, so buttons can look rounded with the existing fill pipeline; not wired yet (epic #53). - claude-qzpt
 
 - 2026-11-29 - src/ui_dropdown.rs: pure dropdown state machine (no wrap, Esc cancels, outside click closes, row hit test); not wired yet (epic #53). - claude-qzpt
+- 2026-11-29 - src/ui_state.rs: pure WidgetState (Normal/Hover/Pressed/Disabled); disabled wins, press beats hover, click fires only on release over an enabled widget; fills via theme::hover/pressed. Not wired into Ui yet. - claude-gmqs
