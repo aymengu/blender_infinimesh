@@ -1,5 +1,5 @@
 //! Pure slider drag math: pixel delta to value, with Shift = fine (10x slower) and Ctrl = snap to step.
-#![allow(dead_code)] // wired into Ui::slider by a follow-up issue
+
 //! No GPU or UI state; `Ui::slider` stays display-only until a caller wires this in.
 
 /// Shift divides the drag speed by this factor.
