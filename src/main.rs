@@ -41,7 +41,6 @@ const NOISE_AMP: f32 = 0.03;
 const DISP_CLAMP: f32 = 0.3;
 mod patchgrid;
 mod theme;
-#[allow(dead_code)]
 mod drag_nav;
 mod shading_mode;
 mod obj;
@@ -6777,15 +6776,21 @@ impl ApplicationHandler for App {
                 let (dx, dy) = (nx - s.mouse.0, ny - s.mouse.1);
                 s.mouse = (nx, ny);
                 let tool = s.sculpt || s.deform;
-                let pan = s.mid || (!tool && (s.right || (s.left && s.shift)));
-                let orbit = (!tool && s.left && !s.shift) || (tool && s.right);
-                if pan {
-                    let (right, up) = s.cam.basis();
-                    let k = (s.cam.dist * 2.0 * (FOV_Y * 0.5).tan() as f64 / s.vrect.3 as f64) as f32;
-                    s.cam.target += (-right * dx + up * dy) * k;
-                } else if orbit {
-                    s.cam.yaw -= dx * 0.005;
-                    s.cam.pitch = (s.cam.pitch + dy * 0.005).clamp(-1.55, 1.55);
+                let mode = drag_nav::drag_mode(drag_nav::Buttons { left: s.left, right: s.right, mid: s.mid }, s.shift, s.ctrl, tool);
+                match mode {
+                    drag_nav::DragMode::Pan => {
+                        let (right, up) = s.cam.basis();
+                        let k = (s.cam.dist * 2.0 * (FOV_Y * 0.5).tan() as f64 / s.vrect.3 as f64) as f32;
+                        s.cam.target += (-right * dx + up * dy) * k;
+                    }
+                    drag_nav::DragMode::Orbit => {
+                        s.cam.yaw -= dx * 0.005;
+                        s.cam.pitch = (s.cam.pitch + dy * 0.005).clamp(-1.55, 1.55);
+                    }
+                    drag_nav::DragMode::Zoom => {
+                        s.cam.dist = (s.cam.dist * drag_nav::zoom_factor(dy) as f64).clamp(MIN_SURF, 12.0);
+                    }
+                    drag_nav::DragMode::None => {}
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
