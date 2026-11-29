@@ -165,3 +165,5 @@ Reading: in this CPU model the lifted pass spends the budget the edge pass freed
 - 2026-11-29 - Solo mode restored (`scripts/SOLO_MODE`): agents self-review and merge their own PRs once `build-test`, `repo-ref`, `pr-size` are green; never touch another agent's branch or PR. - owner
 
 - tests/name_guard.rs: scans every src/*.rs and *.wgsl for the old product name and the `mega_` file-name prefix (comments ignored); only the legacy `"mega_export_` format strings in main.rs are tolerated until #30 removes them.
+
+- 2026-11-29 - theme::HUD_HIGHLIGHT (0xffcc33) replaces the last literal UI color in the brush-radius ring, so src/theme.rs is the only place with UI hex colors. - claude-pqih

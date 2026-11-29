@@ -30,3 +30,16 @@ pub const RED: u32 = 0xd9534f;
 pub const AXIS_X: u32 = 0xff3653;
 pub const AXIS_Y: u32 = 0x8bdc00;
 pub const AXIS_Z: u32 = 0x2c8fff;
+/// Sculpt brush-radius ring drawn over the viewport.
+pub const HUD_HIGHLIGHT: u32 = 0xffcc33;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hud_highlight_is_a_24_bit_color() {
+        assert_eq!(HUD_HIGHLIGHT, 0xffcc33);
+        assert!(HUD_HIGHLIGHT <= 0xffffff);
+    }
+}

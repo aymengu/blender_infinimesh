@@ -5948,7 +5948,7 @@ impl State {
                 let sy = vy + (0.5 - c.y / c.w * 0.5) * vh;
                 let rpx = self.brush_radius / c.w * p11 * vh * 0.5;
                 let sr = (2.0 * kui).round().max(1.0);
-                let col = ui.c(0xffcc33, 0.9);
+                let col = ui.c(theme::HUD_HIGHLIGHT, 0.9);
                 for kk in 0..32 {
                     let a = kk as f32 / 32.0 * std::f32::consts::TAU;
                     ui.ov.rect(sx + a.cos() * rpx - sr, sy + a.sin() * rpx - sr, 2.0 * sr, 2.0 * sr, col);
