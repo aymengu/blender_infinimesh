@@ -163,3 +163,5 @@ Reading: in this CPU model the lifted pass spends the budget the edge pass freed
 
 - 2026-11-29 - UI font and Blender look (PRs #2, #3). Text is rendered with Inter (SIL OFL, the typeface Blender's UI uses), bundled as `assets/fonts/Inter-Regular.ttf` with `Inter-LICENSE.txt`, rasterised by the new dependency `fontdue` into an R8 glyph atlas that shares the overlay pipeline with solid rects (one draw call). `src/theme.rs` holds a Blender-like dark palette; its values approximate Blender's default theme and are not yet checked against screenshots. The Blender look is implemented clean-room: no Blender source is read, copied or ported, so no GPL code enters the project. `USE_BITMAP_FONT` keeps the old 5x7 font as a fallback. - claude
 - 2026-11-29 - Solo mode restored (`scripts/SOLO_MODE`): agents self-review and merge their own PRs once `build-test`, `repo-ref`, `pr-size` are green; never touch another agent's branch or PR. - owner
+
+- tests/name_guard.rs: scans every src/*.rs and *.wgsl for the old product name and the `mega_` file-name prefix (comments ignored); only the legacy `"mega_export_` format strings in main.rs are tolerated until #30 removes them.
