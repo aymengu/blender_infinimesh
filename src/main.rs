@@ -63,6 +63,8 @@ mod ui_slider;
 mod ui_panel;
 mod ui_area_split;
 #[allow(dead_code)]
+mod ui_editor_type;
+#[allow(dead_code)]
 mod ui_menubar;
 const OVERLAY_CAP: usize = 524_288;
 const STAT_BASE: usize = 50;
