@@ -180,3 +180,5 @@ MMB drag orbits, Shift+MMB pans, Ctrl+MMB zooms (vertical drag, down = out). Lef
 Pure `src/ui_slider.rs::value_from_drag`: drag dx/width maps to the full range, Shift = 10x finer, Ctrl = snap to step from range start, always clamped and NaN-safe. Not wired into `Ui::slider` yet (display-only); next step is hit-test + drag state.
 
 - 2026-11-29 - src/ui_round.rs: rounded rect as non-overlapping 1px corner strips plus one middle rect, so buttons can look rounded with the existing fill pipeline; not wired yet (epic #53). - claude-qzpt
+
+- 2026-11-29 - src/ui_dropdown.rs: pure dropdown state machine (no wrap, Esc cancels, outside click closes, row hit test); not wired yet (epic #53). - claude-qzpt

@@ -52,6 +52,8 @@ mod view_frame;
 #[allow(dead_code)]
 mod ui_rows;
 #[allow(dead_code)]
+mod ui_dropdown;
+#[allow(dead_code)]
 mod ui_round;
 #[allow(dead_code)]
 mod ui_checkbox;
