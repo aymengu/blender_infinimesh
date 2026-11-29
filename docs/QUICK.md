@@ -6,7 +6,7 @@
 > Still never push to main and never merge red CI. Abandoned drafts of earlier cut-off accounts: take them over (`next` does).
 
 Scope: this repo only (infinimesh: GPU-driven procedural subdivision viewport + sculpt, wgpu/winit).
-Not a Blender port. Do not read or copy Blender source. Focus: performance, sculpt mode, precision, editable-detail storage.
+Not a Blender port: the UI mimics Blender's look and workflow clean-room (`src/bl_ui.rs`, `src/bl_draw.rs`). Do not read or copy Blender source. Focus: performance, sculpt mode, precision, editable-detail storage, Blender-style UI.
 
 ## Start (any Claude, same prompt)
 ```

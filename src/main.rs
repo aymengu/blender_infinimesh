@@ -48,9 +48,30 @@ const QUAD_BUDGET: f64 = 1_000_000.0;
 const MIN_CAM_DIST: f64 = 1e-30;
 const MIN_SURF: f64 = 1e-30;
 
-const FACE_NI: [[i32; 3]; 6] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-const FACE_RI: [[i32; 3]; 6] = [[0, 0, -1], [0, 0, 1], [1, 0, 0], [1, 0, 0], [1, 0, 0], [-1, 0, 0]];
-const FACE_UI: [[i32; 3]; 6] = [[0, 1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [0, 1, 0], [0, 1, 0]];
+const FACE_NI: [[i32; 3]; 6] = [
+    [1, 0, 0],
+    [-1, 0, 0],
+    [0, 1, 0],
+    [0, -1, 0],
+    [0, 0, 1],
+    [0, 0, -1],
+];
+const FACE_RI: [[i32; 3]; 6] = [
+    [0, 0, -1],
+    [0, 0, 1],
+    [1, 0, 0],
+    [1, 0, 0],
+    [1, 0, 0],
+    [-1, 0, 0],
+];
+const FACE_UI: [[i32; 3]; 6] = [
+    [0, 1, 0],
+    [0, 1, 0],
+    [0, 0, -1],
+    [0, 0, 1],
+    [0, 1, 0],
+    [0, 1, 0],
+];
 
 // ---------------------------------------------------------------------------------------------
 // GPU structs
@@ -150,7 +171,13 @@ fn sphere_mesh() -> Mesh {
     Mesh { pos, nrm, quads }
 }
 
-fn get_mid(map: &mut HashMap<(u32, u32), u32>, pos: &mut Vec<Vec3>, nrm: &mut Vec<Vec3>, a: u32, b: u32) -> u32 {
+fn get_mid(
+    map: &mut HashMap<(u32, u32), u32>,
+    pos: &mut Vec<Vec3>,
+    nrm: &mut Vec<Vec3>,
+    a: u32,
+    b: u32,
+) -> u32 {
     let key = if a < b { (a, b) } else { (b, a) };
     if let Some(&i) = map.get(&key) {
         return i;
@@ -235,7 +262,8 @@ fn build_mesh_ex(mut pos: Vec<Vec3>, faces: Vec<Vec<u32>>, norm: bool) -> Result
 }
 
 const MIN_PATCHES: usize = 200_000; // 200k patches * 2 * 4^14 = 107T tris at level 14
-static REFINE_MIN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(MIN_PATCHES);
+static REFINE_MIN: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(MIN_PATCHES);
 
 fn refine_mesh(m: Mesh) -> Mesh {
     refine_mesh_to(m, REFINE_MIN.load(Ordering::Relaxed))
@@ -260,7 +288,13 @@ fn refine_mesh_to_ref(mut m: Mesh, min_quads: usize) -> Mesh {
         let oldp = m.pos.clone();
         let fpts: Vec<Vec3> = old
             .iter()
-            .map(|q| (oldp[q[0] as usize] + oldp[q[1] as usize] + oldp[q[2] as usize] + oldp[q[3] as usize]) * 0.25)
+            .map(|q| {
+                (oldp[q[0] as usize]
+                    + oldp[q[1] as usize]
+                    + oldp[q[2] as usize]
+                    + oldp[q[3] as usize])
+                    * 0.25
+            })
             .collect();
         let mut edges: HashMap<(u32, u32), (u32, [usize; 2])> = HashMap::new();
         let mut fsum = vec![Vec3::ZERO; nv];
@@ -338,7 +372,8 @@ fn refine_mesh_to_ref(mut m: Mesh, min_quads: usize) -> Mesh {
         }
         let mut nn = vec![Vec3::ZERO; np.len()];
         for q in &quads {
-            let fnrm = (np[q[2] as usize] - np[q[0] as usize]).cross(np[q[3] as usize] - np[q[1] as usize]);
+            let fnrm = (np[q[2] as usize] - np[q[0] as usize])
+                .cross(np[q[3] as usize] - np[q[1] as usize]);
             for &i in q {
                 nn[i as usize] += fnrm;
             }
@@ -353,7 +388,6 @@ fn refine_mesh_to_ref(mut m: Mesh, min_quads: usize) -> Mesh {
     }
     m
 }
-
 
 fn load_obj(path: &Path) -> Result<Mesh, String> {
     // Streamed: a multi-GB OBJ is never held in memory as one String.
@@ -377,7 +411,9 @@ fn load_bench_model(spec: &str) -> Result<Mesh, String> {
     match spec.strip_prefix("builtin:") {
         Some(name) => match bench::bench_builtin_obj(name) {
             Some(text) => load_obj_str(&text),
-            None => Err(format!("unknown builtin model '{name}'; valid: cube, sphere, bumpy")),
+            None => Err(format!(
+                "unknown builtin model '{name}'; valid: cube, sphere, bumpy"
+            )),
         },
         None => load_obj(Path::new(spec)),
     }
@@ -463,12 +499,17 @@ fn build_bounds(m: MeshRef) -> (Vec<PBGpu>, Vec<PatchCpu>) {
                 sinc = (1.0 - mind * mind).max(0.0).sqrt();
             }
         }
-        gpu.push(PBGpu { c: [c.x, c.y, c.z, rad], cone: [axis.x, axis.y, axis.z, sinc] });
-        cpu.push(PatchCpu { center: c, radius: rad });
+        gpu.push(PBGpu {
+            c: [c.x, c.y, c.z, rad],
+            cone: [axis.x, axis.y, axis.z, sinc],
+        });
+        cpu.push(PatchCpu {
+            center: c,
+            radius: rad,
+        });
     }
     (gpu, cpu)
 }
-
 
 // ---------------------------------------------------------------------------------------------
 // GPU mesh
@@ -512,7 +553,14 @@ impl PatchGrid {
             let z = (c.z as i32).clamp(0, dim[2] - 1);
             cells[((z * dim[1] + y) * dim[0] + x) as usize].push(i as u32);
         }
-        Self { origin: mn, cell, dim, cells, max_r, avg_r: (sum_r / pb.len().max(1) as f64) as f32 }
+        Self {
+            origin: mn,
+            cell,
+            dim,
+            cells,
+            max_r,
+            avg_r: (sum_r / pb.len().max(1) as f64) as f32,
+        }
     }
 
     fn query(&self, pb: &[PatchCpu], hit: Vec3, reach: f32, out: &mut Vec<u32>, cap: usize) {
@@ -543,7 +591,6 @@ impl PatchGrid {
     }
 }
 
-
 struct MeshGpu {
     verts: wgpu::Buffer,
     quads: wgpu::Buffer,
@@ -568,7 +615,6 @@ struct MeshGpu {
     cpu_nrm: Vec<Vec3>,
     cpu_quads: Vec<[u32; 4]>,
 }
-
 
 const ALPHA_RES: u32 = 256;
 
@@ -614,10 +660,20 @@ fn load_alpha_img(path: &Path, max_dim: u32) -> Result<(Vec<u8>, u32, u32), Stri
     Ok((v, w, h))
 }
 
-fn make_alpha_tex(device: &wgpu::Device, queue: &wgpu::Queue, data: &[u8], w: u32, h: u32) -> wgpu::TextureView {
+fn make_alpha_tex(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    data: &[u8],
+    w: u32,
+    h: u32,
+) -> wgpu::TextureView {
     let tex = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("alpha"),
-        size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        size: wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
@@ -633,12 +689,19 @@ fn make_alpha_tex(device: &wgpu::Device, queue: &wgpu::Queue, data: &[u8], w: u3
             aspect: wgpu::TextureAspect::All,
         },
         data,
-        wgpu::ImageDataLayout { offset: 0, bytes_per_row: Some(w), rows_per_image: Some(h) },
-        wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        wgpu::ImageDataLayout {
+            offset: 0,
+            bytes_per_row: Some(w),
+            rows_per_image: Some(h),
+        },
+        wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
     );
     tex.create_view(&Default::default())
 }
-
 
 fn make_cdata(pb_cpu: &[PatchCpu]) -> Vec<[f32; 4]> {
     let mut cdata: Vec<[f32; 4]> = Vec::new();
@@ -660,7 +723,8 @@ fn make_cdata(pb_cpu: &[PatchCpu]) -> Vec<[f32; 4]> {
 fn face_sums(pos: &[Vec3], quads: &[[u32; 4]]) -> Vec<Vec3> {
     let mut nn = vec![Vec3::ZERO; pos.len()];
     for q in quads {
-        let f = (pos[q[2] as usize] - pos[q[0] as usize]).cross(pos[q[3] as usize] - pos[q[1] as usize]);
+        let f = (pos[q[2] as usize] - pos[q[0] as usize])
+            .cross(pos[q[3] as usize] - pos[q[1] as usize]);
         for &i in q {
             nn[i as usize] += f;
         }
@@ -668,17 +732,24 @@ fn face_sums(pos: &[Vec3], quads: &[[u32; 4]]) -> Vec<Vec3> {
     nn
 }
 
-
 /// Two-phase Hi-Z buffer sizes in bytes: (lists2, hz_rej). Disabled gives 16-byte placeholders that keep the bind group valid
 /// (the shader bounds-checks every write); enabled mirrors `lists` (levels x list_cap x 16) and one u32 per patch.
 fn phase2_sizes(patch_count: u32, list_cap: u32, enabled: bool) -> (u64, u64) {
     if !enabled {
         return (16, 16);
     }
-    ((NL as u64 * list_cap as u64 * 16).max(16), (patch_count as u64 * 4).max(16))
+    (
+        (NL as u64 * list_cap as u64 * 16).max(16),
+        (patch_count as u64 * 4).max(16),
+    )
 }
 
-fn alloc_phase2(device: &wgpu::Device, patch_count: u32, list_cap: u32, enabled: bool) -> (wgpu::Buffer, wgpu::Buffer) {
+fn alloc_phase2(
+    device: &wgpu::Device,
+    patch_count: u32,
+    list_cap: u32,
+    enabled: bool,
+) -> (wgpu::Buffer, wgpu::Buffer) {
     let (lb, rb) = phase2_sizes(patch_count, list_cap, enabled);
     let lists2 = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("lists2"),
@@ -715,7 +786,11 @@ fn upload_mesh(device: &wgpu::Device, mesh: &Mesh) -> Result<MeshGpu, String> {
         vdata.push([p.x, p.y, p.z, 0.0]);
         vdata.push([n.x, n.y, n.z, 0.0]);
     }
-    let (pb_gpu, pb_cpu) = build_bounds(MeshRef { pos: &mesh.pos, nrm: &mesh.nrm, quads: &mesh.quads });
+    let (pb_gpu, pb_cpu) = build_bounds(MeshRef {
+        pos: &mesh.pos,
+        nrm: &mesh.nrm,
+        quads: &mesh.quads,
+    });
 
     let verts = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("verts"),
@@ -735,13 +810,17 @@ fn upload_mesh(device: &wgpu::Device, mesh: &Mesh) -> Result<MeshGpu, String> {
     let disp = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("disp"),
         size: disp_bytes,
-        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC,
+        usage: wgpu::BufferUsages::STORAGE
+            | wgpu::BufferUsages::COPY_DST
+            | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
     let dmax = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("dmax"),
         size: pc as u64 * 4,
-        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC,
+        usage: wgpu::BufferUsages::STORAGE
+            | wgpu::BufferUsages::COPY_DST
+            | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
     let lists = device.create_buffer(&wgpu::BufferDescriptor {
@@ -842,15 +921,13 @@ fn tile_max_f16(b: &[u8], tw: usize, n: usize) -> Vec<f32> {
     out
 }
 
-
 fn noise_cpu(p: Vec3) -> f32 {
-    let a = (p.x * 7.0 + (p.y * 5.0).sin()).sin() * (p.y * 6.0 + (p.z * 4.0).sin()).sin() * (p.z * 8.0 + (p.x * 3.0).sin()).sin();
+    let a = (p.x * 7.0 + (p.y * 5.0).sin()).sin()
+        * (p.y * 6.0 + (p.z * 4.0).sin()).sin()
+        * (p.z * 8.0 + (p.x * 3.0).sin()).sin();
     let b = (p.x * 23.0).sin() * (p.y * 29.0).sin() * (p.z * 31.0).sin();
     a * 0.6 + b * 0.25
 }
-
-
-
 
 struct ExportCtx<'a> {
     pos: &'a [Vec3],
@@ -960,7 +1037,6 @@ impl<'a> ExportCtx<'a> {
     }
 }
 
-
 enum FP {
     I(i32),
     L(i64),
@@ -976,7 +1052,12 @@ struct FNode {
 
 impl FNode {
     fn new(name: &'static str, props: Vec<FP>, ch: Vec<FNode>) -> Self {
-        Self { name, props, ch, extra: 0 }
+        Self {
+            name,
+            props,
+            ch,
+            extra: 0,
+        }
     }
 
     fn plen(&self) -> u64 {
@@ -1065,7 +1146,6 @@ impl FbxOut {
         Ok(())
     }
 }
-
 
 // ---------------------------------------------------------------------------------------------
 // MPZ1: compact procedural-patch format
@@ -1297,7 +1377,9 @@ fn mpz_encode(
             o.extend_from_slice(&0u32.to_le_bytes());
             continue;
         }
-        let q: Vec<i32> = (0..texels).map(|i| (hv(i) / mxa * 127.0).round().clamp(-127.0, 127.0) as i32).collect();
+        let q: Vec<i32> = (0..texels)
+            .map(|i| (hv(i) / mxa * 127.0).round().clamp(-127.0, 127.0) as i32)
+            .collect();
         let mut pay: Vec<u8> = Vec::new();
         let mut run = 0u64;
         for i in 0..texels {
@@ -1448,7 +1530,6 @@ fn mpz_decode(b: &[u8]) -> Option<MpzData> {
     })
 }
 
-
 fn build_indices(r: u32) -> Vec<u32> {
     let s = r + 1;
     let mut v = Vec::with_capacity((r * r * 6) as usize);
@@ -1550,7 +1631,6 @@ impl Overlay {
             self.v.push(OVert { pos: p, col: c });
         }
     }
-
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -1586,6 +1666,25 @@ enum Action {
     ExportFbx1M,
     ExportFbx10M,
     ExportFbx100M,
+    // Blender UI shell (bl_ui.rs / bl_draw.rs)
+    OpenMenu(u32),
+    CloseMenu,
+    Noop,
+    SetPropsTab(u32),
+    SetMode(u32),
+    TogglePanel(u32),
+    Drag(bl_ui::Param),
+    Nudge(bl_ui::Param, i32),
+    Scrub,
+    TogglePlay,
+    JumpFrame(i32),
+    SnapView(u32),
+    ResetView,
+    Undo,
+    ResetSculpt,
+    AddSphere,
+    SaveSession,
+    LoadSession,
 }
 
 struct Button {
@@ -1676,11 +1775,18 @@ struct RasterCostModel {
 
 #[allow(dead_code)]
 impl RasterCostModel {
-    const DEFAULT: RasterCostModel = RasterCostModel { hw_setup: 1.0, hw_px: 0.5, cs_setup: 1.2, cs_px: 1.0, cs_fixed: 2.0e4 };
+    const DEFAULT: RasterCostModel = RasterCostModel {
+        hw_setup: 1.0,
+        hw_px: 0.5,
+        cs_setup: 1.2,
+        cs_px: 1.0,
+        cs_fixed: 2.0e4,
+    };
 
     /// (hardware cost, compute cost) of `quads` quads of average area `avg_quad_px` (px^2). Bad inputs cost 0.
     fn costs(&self, avg_quad_px: f32, quads: f64) -> (f64, f64) {
-        if !(avg_quad_px > 0.0) || !avg_quad_px.is_finite() || !(quads > 0.0) || !quads.is_finite() {
+        if !(avg_quad_px > 0.0) || !avg_quad_px.is_finite() || !(quads > 0.0) || !quads.is_finite()
+        {
             return (0.0, 0.0);
         }
         let a = avg_quad_px as f64;
@@ -1703,7 +1809,9 @@ const GPU_MS_BUDGET: f32 = 8.0;
 /// HUD text for the GPU stage times: `gpu cull 0.12 draw 1.50 ms`, or `gpu n/a` without a measurement (non-finite counts as none).
 fn gpu_hud_line(t: Option<(f64, f64)>) -> String {
     match t {
-        Some((c, d)) if c.is_finite() && d.is_finite() => format!("gpu cull {:.2} draw {:.2} ms", c, d),
+        Some((c, d)) if c.is_finite() && d.is_finite() => {
+            format!("gpu cull {:.2} draw {:.2} ms", c, d)
+        }
         _ => "gpu n/a".to_string(),
     }
 }
@@ -1715,7 +1823,10 @@ mod gpu_hud_line_tests {
     #[test]
     fn gpu_hud_line_cases() {
         assert_eq!(gpu_hud_line(None), "gpu n/a");
-        assert_eq!(gpu_hud_line(Some((0.123, 1.5))), "gpu cull 0.12 draw 1.50 ms");
+        assert_eq!(
+            gpu_hud_line(Some((0.123, 1.5))),
+            "gpu cull 0.12 draw 1.50 ms"
+        );
         assert_eq!(gpu_hud_line(Some((f64::NAN, 1.0))), "gpu n/a");
     }
 }
@@ -1735,7 +1846,13 @@ struct BudgetParams {
 
 #[allow(dead_code)]
 impl BudgetParams {
-    const DEFAULT: BudgetParams = BudgetParams { quad_budget: QUAD_BUDGET, gpu_ms_budget: 0.0, max_coarsen: 1.5, max_refine: 0.92, deadband: 0.2 };
+    const DEFAULT: BudgetParams = BudgetParams {
+        quad_budget: QUAD_BUDGET,
+        gpu_ms_budget: 0.0,
+        max_coarsen: 1.5,
+        max_refine: 0.92,
+        deadband: 0.2,
+    };
 }
 
 /// Budget controller v2. Drawn quads fall as 1/scale^2, so the exact correction for a load ratio r = max(quads / budget,
@@ -1789,7 +1906,11 @@ fn eval_pos_blend_cpu(p: &[Vec3; 4], n: &[Vec3; 4], uv: (f32, f32), blend: f32) 
 /// (DECISIONS #216: 11-19% lower position error against the Catmull-Clark limit surface).
 #[allow(dead_code)]
 fn blend_for(low: bool) -> f32 {
-    if low { 0.25 } else { 0.75 }
+    if low {
+        0.25
+    } else {
+        0.75
+    }
 }
 
 /// Passes whose CPU encode time is tracked (see `PassTimes`).
@@ -1819,7 +1940,11 @@ impl PassTimes {
             return;
         }
         let i = id as usize;
-        self.ema_us[i] = if self.seen[i] { self.ema_us[i] * 0.9 + us * 0.1 } else { us };
+        self.ema_us[i] = if self.seen[i] {
+            self.ema_us[i] * 0.9 + us * 0.1
+        } else {
+            us
+        };
         self.seen[i] = true;
         self.last_us[i] = us;
     }
@@ -1840,6 +1965,8 @@ fn timed<T>(t: &mut PassTimes, id: PassId, f: impl FnOnce() -> T) -> T {
 }
 
 mod bench;
+mod bl_draw;
+mod bl_ui;
 mod caps;
 mod gpu_timer;
 mod sage_caps;
@@ -1879,9 +2006,19 @@ mod pass_times_tests {
 fn encode_hud_line(t: &PassTimes) -> String {
     let r = |id: PassId| {
         let v = t.ema_us[id as usize];
-        if v.is_finite() && v > 0.0 { v.round() as u64 } else { 0 }
+        if v.is_finite() && v > 0.0 {
+            v.round() as u64
+        } else {
+            0
+        }
     };
-    format!("enc us hiz {} cull {} draw {} brush {}", r(PassId::Hiz), r(PassId::Cull), r(PassId::Render), r(PassId::Brush))
+    format!(
+        "enc us hiz {} cull {} draw {} brush {}",
+        r(PassId::Hiz),
+        r(PassId::Cull),
+        r(PassId::Render),
+        r(PassId::Brush)
+    )
 }
 
 #[cfg(test)]
@@ -1895,7 +2032,10 @@ mod encode_hud_line_tests {
         t.record(PassId::Hiz, 12.4);
         t.record(PassId::Cull, 84.6);
         t.record(PassId::Render, 310.0);
-        assert_eq!(encode_hud_line(&t), "enc us hiz 12 cull 85 draw 310 brush 0");
+        assert_eq!(
+            encode_hud_line(&t),
+            "enc us hiz 12 cull 85 draw 310 brush 0"
+        );
         t.ema_us[3] = f64::NAN;
         t.ema_us[0] = f64::INFINITY;
         assert_eq!(encode_hud_line(&t), "enc us hiz 0 cull 85 draw 310 brush 0");
@@ -1963,11 +2103,15 @@ fn limit_positions(m: &Mesh) -> Vec<Vec3> {
         .map(|v| {
             let r = &ring[v];
             let fallback = m.pos[v];
-            let Some(&start) = r.keys().min() else { return fallback };
+            let Some(&start) = r.keys().min() else {
+                return fallback;
+            };
             let (mut edges, mut faces) = (Vec::new(), Vec::new());
             let mut a = start;
             for _ in 0..=r.len() {
-                let Some(&(b, opp)) = r.get(&a) else { return fallback };
+                let Some(&(b, opp)) = r.get(&a) else {
+                    return fallback;
+                };
                 edges.push(m.pos[a as usize]);
                 faces.push(m.pos[opp as usize]);
                 a = b;
@@ -1996,7 +2140,11 @@ fn weld_by_position(m: &Mesh, tol: f32) -> Mesh {
         .iter()
         .enumerate()
         .map(|(i, p)| {
-            let key = ((p.x / t).round() as i64, (p.y / t).round() as i64, (p.z / t).round() as i64);
+            let key = (
+                (p.x / t).round() as i64,
+                (p.y / t).round() as i64,
+                (p.z / t).round() as i64,
+            );
             *ids.entry(key).or_insert_with(|| {
                 pos.push(*p);
                 nrm.push(m.nrm.get(i).copied().unwrap_or(Vec3::Y));
@@ -2004,7 +2152,11 @@ fn weld_by_position(m: &Mesh, tol: f32) -> Mesh {
             })
         })
         .collect();
-    Mesh { pos, nrm, quads: m.quads.iter().map(|q| q.map(|v| map[v as usize])).collect() }
+    Mesh {
+        pos,
+        nrm,
+        quads: m.quads.iter().map(|q| q.map(|v| map[v as usize])).collect(),
+    }
 }
 
 /// SAGE reference surface: the Catmull-Clark limit surface of quad `quad` of `m`, sampled through `depth` extra subdivision
@@ -2027,9 +2179,22 @@ fn limit_patch_reference(m: &Mesh, quad: usize, depth: u32) -> impl Fn((f32, f32
             uvs = uvs
                 .iter()
                 .flat_map(|c| {
-                    let f = ((c[0].0 + c[1].0 + c[2].0 + c[3].0) * 0.25, (c[0].1 + c[1].1 + c[2].1 + c[3].1) * 0.25);
-                    let (e01, e12, e23, e30) = (mid(c[0], c[1]), mid(c[1], c[2]), mid(c[2], c[3]), mid(c[3], c[0]));
-                    [[c[0], e01, f, e30], [c[1], e12, f, e01], [c[2], e23, f, e12], [c[3], e30, f, e23]]
+                    let f = (
+                        (c[0].0 + c[1].0 + c[2].0 + c[3].0) * 0.25,
+                        (c[0].1 + c[1].1 + c[2].1 + c[3].1) * 0.25,
+                    );
+                    let (e01, e12, e23, e30) = (
+                        mid(c[0], c[1]),
+                        mid(c[1], c[2]),
+                        mid(c[2], c[3]),
+                        mid(c[3], c[0]),
+                    );
+                    [
+                        [c[0], e01, f, e30],
+                        [c[1], e12, f, e01],
+                        [c[2], e23, f, e12],
+                        [c[3], e30, f, e23],
+                    ]
                 })
                 .collect();
         }
@@ -2043,21 +2208,43 @@ fn limit_patch_reference(m: &Mesh, quad: usize, depth: u32) -> impl Fn((f32, f32
         let (u, v) = (u.clamp(0.0, 1.0), v.clamp(0.0, 1.0));
         let mut best: Option<(f32, usize)> = None;
         for (i, (c, _)) in cells.iter().enumerate() {
-            let (u0, u1) = (c.iter().map(|x| x.0).fold(f32::MAX, f32::min), c.iter().map(|x| x.0).fold(f32::MIN, f32::max));
-            let (v0, v1) = (c.iter().map(|x| x.1).fold(f32::MAX, f32::min), c.iter().map(|x| x.1).fold(f32::MIN, f32::max));
+            let (u0, u1) = (
+                c.iter().map(|x| x.0).fold(f32::MAX, f32::min),
+                c.iter().map(|x| x.0).fold(f32::MIN, f32::max),
+            );
+            let (v0, v1) = (
+                c.iter().map(|x| x.1).fold(f32::MAX, f32::min),
+                c.iter().map(|x| x.1).fold(f32::MIN, f32::max),
+            );
             let miss = (u0 - u).max(u - u1).max(v0 - v).max(v - v1).max(0.0);
             if best.map_or(true, |b| miss < b.0) {
                 best = Some((miss, i));
             }
         }
-        let Some((_, i)) = best else { return Vec3::ZERO };
+        let Some((_, i)) = best else {
+            return Vec3::ZERO;
+        };
         let (c, p) = &cells[i];
-        let (u0, u1) = (c.iter().map(|x| x.0).fold(f32::MAX, f32::min), c.iter().map(|x| x.0).fold(f32::MIN, f32::max));
-        let (v0, v1) = (c.iter().map(|x| x.1).fold(f32::MAX, f32::min), c.iter().map(|x| x.1).fold(f32::MIN, f32::max));
-        let (fu, fv) = (((u - u0) / (u1 - u0).max(1e-12)).clamp(0.0, 1.0), ((v - v0) / (v1 - v0).max(1e-12)).clamp(0.0, 1.0));
+        let (u0, u1) = (
+            c.iter().map(|x| x.0).fold(f32::MAX, f32::min),
+            c.iter().map(|x| x.0).fold(f32::MIN, f32::max),
+        );
+        let (v0, v1) = (
+            c.iter().map(|x| x.1).fold(f32::MAX, f32::min),
+            c.iter().map(|x| x.1).fold(f32::MIN, f32::max),
+        );
+        let (fu, fv) = (
+            ((u - u0) / (u1 - u0).max(1e-12)).clamp(0.0, 1.0),
+            ((v - v0) / (v1 - v0).max(1e-12)).clamp(0.0, 1.0),
+        );
         // corner at (min u, min v) etc.
         let at = |tu: f32, tv: f32| {
-            let k = (0..4).min_by(|&a, &b| ((c[a].0 - tu).abs() + (c[a].1 - tv).abs()).total_cmp(&((c[b].0 - tu).abs() + (c[b].1 - tv).abs()))).unwrap_or(0);
+            let k = (0..4)
+                .min_by(|&a, &b| {
+                    ((c[a].0 - tu).abs() + (c[a].1 - tv).abs())
+                        .total_cmp(&((c[b].0 - tu).abs() + (c[b].1 - tv).abs()))
+                })
+                .unwrap_or(0);
             p[k]
         };
         let top = at(u0, v0).lerp(at(u1, v0), fu);
@@ -2078,7 +2265,13 @@ fn patch_s_cpu(p: &[Vec3; 4]) -> f32 {
 /// (grid+1)^2 uv lattice: returns (max, rms) distance divided by `patch_s_cpu` so patches of any size compare. Non-finite samples
 /// are skipped; no usable sample gives (0, 0). Pure metric for choosing blend factors, not wired.
 #[allow(dead_code)]
-fn patch_geom_error(p: &[Vec3; 4], n: &[Vec3; 4], blend: f32, grid: usize, reference: &dyn Fn((f32, f32)) -> Vec3) -> (f32, f32) {
+fn patch_geom_error(
+    p: &[Vec3; 4],
+    n: &[Vec3; 4],
+    blend: f32,
+    grid: usize,
+    reference: &dyn Fn((f32, f32)) -> Vec3,
+) -> (f32, f32) {
     let g = grid.max(1);
     let (mut mx, mut sum, mut cnt) = (0.0f64, 0.0f64, 0usize);
     for j in 0..=g {
@@ -2097,8 +2290,16 @@ fn patch_geom_error(p: &[Vec3; 4], n: &[Vec3; 4], blend: f32, grid: usize, refer
     }
     let sc = patch_s_cpu(p) as f64;
     (
-        if sc.is_finite() { (mx / sc) as f32 } else { 0.0 },
-        if sc.is_finite() { ((sum / cnt as f64).sqrt() / sc) as f32 } else { 0.0 },
+        if sc.is_finite() {
+            (mx / sc) as f32
+        } else {
+            0.0
+        },
+        if sc.is_finite() {
+            ((sum / cnt as f64).sqrt() / sc) as f32
+        } else {
+            0.0
+        },
     )
 }
 
@@ -2109,7 +2310,12 @@ const BLEND_CANDIDATES: [f32; 5] = [0.75, 0.0, 0.25, 0.5, 1.0];
 /// Blend factor in `BLEND_CANDIDATES` with the smallest max error from `patch_geom_error`; a candidate must be better by more
 /// than 1e-6 to displace an earlier one, so ties keep 0.75. Pure helper for the limit-surface work, not wired.
 #[allow(dead_code)]
-fn best_blend(p: &[Vec3; 4], n: &[Vec3; 4], grid: usize, reference: &dyn Fn((f32, f32)) -> Vec3) -> f32 {
+fn best_blend(
+    p: &[Vec3; 4],
+    n: &[Vec3; 4],
+    grid: usize,
+    reference: &dyn Fn((f32, f32)) -> Vec3,
+) -> f32 {
     let mut best = BLEND_CANDIDATES[0];
     let mut best_e = patch_geom_error(p, n, best, grid, reference).0;
     for &b in &BLEND_CANDIDATES[1..] {
@@ -2136,7 +2342,13 @@ struct JointWeights {
 
 #[allow(dead_code)]
 impl JointWeights {
-    const DEFAULT: JointWeights = JointWeights { err_budget_px: 0.5, gpu_ms_budget: 0.0, w_err: 1.0, w_pop: 0.01, w_gpu: 1.0 };
+    const DEFAULT: JointWeights = JointWeights {
+        err_budget_px: 0.5,
+        gpu_ms_budget: 0.0,
+        w_err: 1.0,
+        w_pop: 0.01,
+        w_gpu: 1.0,
+    };
 }
 
 /// One scalar for a frame (lower is better) and whether it is feasible: score = w_err * err / budget + w_pop * pop +
@@ -2144,7 +2356,11 @@ impl JointWeights {
 /// Negative inputs count as 0; any non-finite input gives (INFINITY, false). Pure, not wired.
 #[allow(dead_code)]
 fn joint_score(geom_err_px: f32, pop_score: f32, gpu_ms: f32, w: &JointWeights) -> (f32, bool) {
-    if !(geom_err_px.is_finite() && pop_score.is_finite() && gpu_ms.is_finite() && w.err_budget_px > 0.0) {
+    if !(geom_err_px.is_finite()
+        && pop_score.is_finite()
+        && gpu_ms.is_finite()
+        && w.err_budget_px > 0.0)
+    {
         return (f32::INFINITY, false);
     }
     let (e, p, g) = (geom_err_px.max(0.0), pop_score.max(0.0), gpu_ms.max(0.0));
@@ -2160,7 +2376,9 @@ fn joint_score(geom_err_px: f32, pop_score: f32, gpu_ms: f32, w: &JointWeights) 
 /// Catmull-Rom segment between p1 and p2, mirror of `cr4` in src/shader.wgsl.
 #[allow(dead_code)]
 fn cr4_cpu(p0: f32, p1: f32, p2: f32, p3: f32, t: f32) -> f32 {
-    p1 + 0.5 * t * (p2 - p0 + t * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3 + t * (3.0 * (p1 - p2) + p3 - p0)))
+    p1 + 0.5
+        * t
+        * (p2 - p0 + t * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3 + t * (3.0 * (p1 - p2) + p3 - p0)))
 }
 
 /// CPU mirror of `disp_tile` (with `dtex`/`crow`) in src/shader.wgsl: bicubic Catmull-Rom sample of a (d+1)^2 texel tile
@@ -2172,12 +2390,21 @@ fn disp_sample_cpu(texels: &[f32], d: u32, sc: f32, uv: (f32, f32)) -> f32 {
     if d < 1 || texels.len() != s * s {
         return 0.0;
     }
-    let tex = |x: i32, y: i32| texels[y.clamp(0, d as i32) as usize * s + x.clamp(0, d as i32) as usize];
+    let tex =
+        |x: i32, y: i32| texels[y.clamp(0, d as i32) as usize * s + x.clamp(0, d as i32) as usize];
     let (fx, fy) = (uv.0 * d as f32, uv.1 * d as f32);
     let x0 = (fx as u32).min(d - 1) as i32;
     let y0 = (fy as u32).min(d - 1) as i32;
     let (tx, ty) = (fx - x0 as f32, fy - y0 as f32);
-    let row = |y: i32| cr4_cpu(tex(x0 - 1, y), tex(x0, y), tex(x0 + 1, y), tex(x0 + 2, y), tx);
+    let row = |y: i32| {
+        cr4_cpu(
+            tex(x0 - 1, y),
+            tex(x0, y),
+            tex(x0 + 1, y),
+            tex(x0 + 2, y),
+            tx,
+        )
+    };
     cr4_cpu(row(y0 - 1), row(y0), row(y0 + 1), row(y0 + 2), ty) * sc
 }
 
@@ -2212,7 +2439,16 @@ fn neighbour_index(i: u32, d: u32, reversed: bool) -> Option<u32> {
 /// patches displace the shared edge identically (what `disp_tile` needs for a crack-free sculpt). None for bad sizes or edges
 /// or non-finite values. Pure metric, not wired.
 #[allow(dead_code)]
-fn border_mismatch(a: &[f32], scale_a: f32, edge_a: u32, b: &[f32], scale_b: f32, edge_b: u32, d: u32, reversed: bool) -> Option<f32> {
+fn border_mismatch(
+    a: &[f32],
+    scale_a: f32,
+    edge_a: u32,
+    b: &[f32],
+    scale_b: f32,
+    edge_b: u32,
+    d: u32,
+    reversed: bool,
+) -> Option<f32> {
     let s = d as usize + 1;
     if d < 1 || a.len() != s * s || b.len() != s * s {
         return None;
@@ -2221,7 +2457,9 @@ fn border_mismatch(a: &[f32], scale_a: f32, edge_a: u32, b: &[f32], scale_b: f32
     for i in 0..=d {
         let (xa, ya) = edge_texel(d, edge_a, i)?;
         let (xb, yb) = edge_texel(d, edge_b, neighbour_index(i, d, reversed)?)?;
-        let diff = (a[ya as usize * s + xa as usize] * scale_a - b[yb as usize * s + xb as usize] * scale_b).abs();
+        let diff = (a[ya as usize * s + xa as usize] * scale_a
+            - b[yb as usize * s + xb as usize] * scale_b)
+            .abs();
         if !diff.is_finite() {
             return None;
         }
@@ -2235,9 +2473,22 @@ fn border_mismatch(a: &[f32], scale_a: f32, edge_a: u32, b: &[f32], scale_b: f32
 /// Returns the largest |texel| of each whole tile afterwards: it can grow when the scales differ, so the caller must raise
 /// `dmax` to these values. None (nothing written) for bad sizes, edges, non-positive or non-finite scales or non-finite texels.
 #[allow(dead_code)]
-fn reconcile_border(a: &mut [f32], scale_a: f32, edge_a: u32, b: &mut [f32], scale_b: f32, edge_b: u32, d: u32, reversed: bool) -> Option<(f32, f32)> {
+fn reconcile_border(
+    a: &mut [f32],
+    scale_a: f32,
+    edge_a: u32,
+    b: &mut [f32],
+    scale_b: f32,
+    edge_b: u32,
+    d: u32,
+    reversed: bool,
+) -> Option<(f32, f32)> {
     let s = d as usize + 1;
-    if d < 1 || a.len() != s * s || b.len() != s * s || !(scale_a > 0.0 && scale_a.is_finite() && scale_b > 0.0 && scale_b.is_finite()) {
+    if d < 1
+        || a.len() != s * s
+        || b.len() != s * s
+        || !(scale_a > 0.0 && scale_a.is_finite() && scale_b > 0.0 && scale_b.is_finite())
+    {
         return None;
     }
     if !a.iter().chain(b.iter()).all(|v| v.is_finite()) {
@@ -2286,7 +2537,15 @@ struct PatchSelfInfo {
 /// w2 = age_frames; w3 = 0 (reserved). Floats are clamped to 0..=65504 and NaN becomes 0; tile_state is masked to 2 bits.
 #[allow(dead_code)]
 fn pack_self_info(i: &PatchSelfInfo) -> [u32; 4] {
-    let h = |v: f32| -> u32 { f32_to_f16(if v.is_finite() { v.clamp(0.0, 65504.0) } else if v == f32::INFINITY { 65504.0 } else { 0.0 }) as u32 };
+    let h = |v: f32| -> u32 {
+        f32_to_f16(if v.is_finite() {
+            v.clamp(0.0, 65504.0)
+        } else if v == f32::INFINITY {
+            65504.0
+        } else {
+            0.0
+        }) as u32
+    };
     [
         h(i.geom_err) | (h(i.disp_max) << 16),
         h(i.curvature) | ((i.uncertainty as u32) << 16) | (((i.tile_state & 3) as u32) << 24),
@@ -2318,8 +2577,23 @@ fn age_self_info(i: &mut PatchSelfInfo) {
 /// motion term 0.5 + 0.5 / (1 + motion_px / 16) (fast motion hides fine detail), centre term 1 - 0.5 * centre_dist
 /// (0 = screen centre, 1 = corner). Inputs are clamped to their ranges; any non-finite input gives 0. Not wired.
 #[allow(dead_code)]
-fn visual_importance(screen_area_px: f32, silhouette: f32, curvature: f32, motion_px: f32, centre_dist: f32) -> f32 {
-    if ![screen_area_px, silhouette, curvature, motion_px, centre_dist].iter().all(|v| v.is_finite()) {
+fn visual_importance(
+    screen_area_px: f32,
+    silhouette: f32,
+    curvature: f32,
+    motion_px: f32,
+    centre_dist: f32,
+) -> f32 {
+    if ![
+        screen_area_px,
+        silhouette,
+        curvature,
+        motion_px,
+        centre_dist,
+    ]
+    .iter()
+    .all(|v| v.is_finite())
+    {
         return 0.0;
     }
     let a = screen_area_px.max(0.0);
@@ -2346,9 +2620,30 @@ struct PriorityFactors {
 /// Same inputs, clamping and formula as `visual_importance`, but returns the factors. All factors are in [0, 1]; any
 /// non-finite input gives all zeros (limiting = 0). Their product (clamped to [0, 1]) equals `visual_importance`.
 #[allow(dead_code)]
-fn explain_priority(screen_area_px: f32, silhouette: f32, curvature: f32, motion_px: f32, centre_dist: f32) -> PriorityFactors {
-    if ![screen_area_px, silhouette, curvature, motion_px, centre_dist].iter().all(|v| v.is_finite()) {
-        return PriorityFactors { area: 0.0, shape: 0.0, motion: 0.0, centre: 0.0, limiting: 0 };
+fn explain_priority(
+    screen_area_px: f32,
+    silhouette: f32,
+    curvature: f32,
+    motion_px: f32,
+    centre_dist: f32,
+) -> PriorityFactors {
+    if ![
+        screen_area_px,
+        silhouette,
+        curvature,
+        motion_px,
+        centre_dist,
+    ]
+    .iter()
+    .all(|v| v.is_finite())
+    {
+        return PriorityFactors {
+            area: 0.0,
+            shape: 0.0,
+            motion: 0.0,
+            centre: 0.0,
+            limiting: 0,
+        };
     }
     let a = screen_area_px.max(0.0);
     let k = curvature.max(0.0);
@@ -2358,7 +2653,13 @@ fn explain_priority(screen_area_px: f32, silhouette: f32, curvature: f32, motion
     let centre = 1.0 - 0.5 * centre_dist.clamp(0.0, 1.0);
     let f = [area, shape, motion, centre];
     let limiting = (0..4).fold(0, |b, i| if f[i] < f[b] { i } else { b }) as u8;
-    PriorityFactors { area, shape, motion, centre, limiting }
+    PriorityFactors {
+        area,
+        shape,
+        motion,
+        centre,
+        limiting,
+    }
 }
 
 #[cfg(test)]
@@ -2374,7 +2675,11 @@ mod explain_priority_tests {
                         for &c in &[0.0f32, 0.7, 1.0] {
                             let f = explain_priority(a, s, k, mo, c);
                             let imp = visual_importance(a, s, k, mo, c);
-                            assert!(((f.area * f.shape * f.motion * f.centre).clamp(0.0, 1.0) - imp).abs() < 1e-6);
+                            assert!(
+                                ((f.area * f.shape * f.motion * f.centre).clamp(0.0, 1.0) - imp)
+                                    .abs()
+                                    < 1e-6
+                            );
                             for v in [f.area, f.shape, f.motion, f.centre] {
                                 assert!((0.0..=1.0).contains(&v), "{f:?}");
                             }
@@ -2400,7 +2705,12 @@ mod explain_priority_tests {
 /// exceed the budget (the caller sees that through the returned flags); the remaining budget goes to the other tiles in order of
 /// `importance * disp_max`, ties by lower index. Output length = min(infos, importance). Not wired.
 #[allow(dead_code)]
-fn plan_residency(infos: &[PatchSelfInfo], importance: &[f32], tile_bytes: u64, memory_budget: u64) -> Vec<bool> {
+fn plan_residency(
+    infos: &[PatchSelfInfo],
+    importance: &[f32],
+    tile_bytes: u64,
+    memory_budget: u64,
+) -> Vec<bool> {
     let n = infos.len().min(importance.len());
     let mut keep = vec![false; n];
     let mut used = 0u64;
@@ -2417,7 +2727,11 @@ fn plan_residency(infos: &[PatchSelfInfo], importance: &[f32], tile_bytes: u64, 
             (i, if v.is_finite() { v } else { 0.0 })
         })
         .collect();
-    cand.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal).then(a.0.cmp(&b.0)));
+    cand.sort_by(|a, b| {
+        b.1.partial_cmp(&a.1)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.0.cmp(&b.0))
+    });
     for (i, _) in cand {
         if used.saturating_add(tile_bytes) > memory_budget {
             break;
@@ -2445,14 +2759,31 @@ struct UploadItem {
 fn plan_uploads(items: &[UploadItem], bytes_budget: u64, age_cap: u16) -> Vec<usize> {
     let prio = |i: usize| {
         let p = items[i].importance * (1.0 + items[i].age_frames as f32);
-        if p.is_finite() { p } else { 0.0 }
+        if p.is_finite() {
+            p
+        } else {
+            0.0
+        }
     };
     let mut order: Vec<usize> = (0..items.len()).collect();
     order.sort_by(|&a, &b| {
-        let (sa, sb) = (items[a].age_frames >= age_cap, items[b].age_frames >= age_cap);
+        let (sa, sb) = (
+            items[a].age_frames >= age_cap,
+            items[b].age_frames >= age_cap,
+        );
         sb.cmp(&sa)
-            .then_with(|| if sa && sb { items[b].age_frames.cmp(&items[a].age_frames) } else { std::cmp::Ordering::Equal })
-            .then_with(|| prio(b).partial_cmp(&prio(a)).unwrap_or(std::cmp::Ordering::Equal))
+            .then_with(|| {
+                if sa && sb {
+                    items[b].age_frames.cmp(&items[a].age_frames)
+                } else {
+                    std::cmp::Ordering::Equal
+                }
+            })
+            .then_with(|| {
+                prio(b)
+                    .partial_cmp(&prio(a))
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
             .then(a.cmp(&b))
     });
     let (mut out, mut used) = (Vec::new(), 0u64);
@@ -2492,7 +2823,11 @@ fn geom_err_at_level_decay(info: &PatchSelfInfo, level: u32, decay: f32) -> f32 
     if e == 0.0 {
         return 0.0;
     }
-    let d = if decay.is_nan() { 0.5 } else { decay.clamp(0.01, 1.0) };
+    let d = if decay.is_nan() {
+        0.5
+    } else {
+        decay.clamp(0.01, 1.0)
+    };
     e * d.powi(level.min(TILE_LEVEL as u32) as i32)
 }
 
@@ -2523,10 +2858,17 @@ fn descriptor_confidence(info: &PatchSelfInfo) -> f32 {
 /// `descriptor_confidence`). `pack_self_info` itself is unchanged and keeps w3 = 0.
 #[allow(dead_code)]
 fn full_descriptor(info: &PatchSelfInfo, importance: f32, level: u32, has_tile: bool) -> [u32; 4] {
-    use sage_caps::{pack_descriptor_ext, DescriptorExt, SOURCE_CAGE, SOURCE_RECOVERABLE, SOURCE_TILE};
+    use sage_caps::{
+        pack_descriptor_ext, DescriptorExt, SOURCE_CAGE, SOURCE_RECOVERABLE, SOURCE_TILE,
+    };
     let mut w = pack_self_info(info);
     let source = SOURCE_CAGE | SOURCE_RECOVERABLE | if has_tile { SOURCE_TILE } else { 0 };
-    w[3] = pack_descriptor_ext(&DescriptorExt { importance, level: level.min(255) as u8, source, confidence: descriptor_confidence(info) });
+    w[3] = pack_descriptor_ext(&DescriptorExt {
+        importance,
+        level: level.min(255) as u8,
+        source,
+        confidence: descriptor_confidence(info),
+    });
     w
 }
 
@@ -2540,8 +2882,13 @@ fn refine_gain(info: &PatchSelfInfo, level: u32, importance: f32) -> f32 {
 /// `refine_gain` with an explicit error `decay`.
 #[allow(dead_code)]
 fn refine_gain_decay(info: &PatchSelfInfo, level: u32, importance: f32, decay: f32) -> f32 {
-    let w = if importance.is_finite() { importance.max(0.0) } else { 0.0 };
-    w * (geom_err_at_level_decay(info, level, decay) - geom_err_at_level_decay(info, level + 1, decay))
+    let w = if importance.is_finite() {
+        importance.max(0.0)
+    } else {
+        0.0
+    };
+    w * (geom_err_at_level_decay(info, level, decay)
+        - geom_err_at_level_decay(info, level + 1, decay))
 }
 
 /// Marginal utility of one more level: `refine_gain` per extra quad (4^(level+1) - 4^level). The allocator refines the patch
@@ -2554,7 +2901,8 @@ fn refine_utility(info: &PatchSelfInfo, level: u32, importance: f32) -> f64 {
 /// `refine_utility` with an explicit error `decay`.
 #[allow(dead_code)]
 fn refine_utility_decay(info: &PatchSelfInfo, level: u32, importance: f32, decay: f32) -> f64 {
-    refine_gain_decay(info, level, importance, decay) as f64 / (level_quads(level + 1) - level_quads(level))
+    refine_gain_decay(info, level, importance, decay) as f64
+        / (level_quads(level + 1) - level_quads(level))
 }
 
 /// SAGE allocator input: what the patch knows about itself, its visual importance (0..1) and camera distance (world units).
@@ -2579,7 +2927,11 @@ fn weighted_error(patches: &[SagePatch], levels: &[u32]) -> f64 {
         .iter()
         .zip(levels)
         .map(|(p, &l)| {
-            let w = if p.importance.is_finite() { p.importance.max(0.0) } else { 0.0 };
+            let w = if p.importance.is_finite() {
+                p.importance.max(0.0)
+            } else {
+                0.0
+            };
             w as f64 * geom_err_at_level(&p.info, l) as f64
         })
         .sum()
@@ -2604,7 +2956,9 @@ impl PartialOrd for RefineStep {
 }
 impl Ord for RefineStep {
     fn cmp(&self, o: &Self) -> std::cmp::Ordering {
-        self.utility.total_cmp(&o.utility).then(o.idx.cmp(&self.idx))
+        self.utility
+            .total_cmp(&o.utility)
+            .then(o.idx.cmp(&self.idx))
     }
 }
 
@@ -2629,7 +2983,11 @@ fn allocate_levels_decay(patches: &[SagePatch], quad_budget: f64, decay: f32) ->
             let p = &patches[idx];
             let utility = refine_utility_decay(&p.info, level, p.importance, decay);
             if utility > 0.0 {
-                heap.push(RefineStep { utility, idx, level });
+                heap.push(RefineStep {
+                    utility,
+                    idx,
+                    level,
+                });
             }
         }
     };
@@ -2656,8 +3014,16 @@ fn geom_err_with_floor(info: &PatchSelfInfo, level: u32, decay: f32, floor_frac:
     if e == 0.0 {
         return 0.0;
     }
-    let d = if decay.is_nan() { 0.5 } else { decay.clamp(0.01, 1.0) };
-    let f = if floor_frac.is_nan() { 0.0 } else { floor_frac.clamp(0.0, 1.0) };
+    let d = if decay.is_nan() {
+        0.5
+    } else {
+        decay.clamp(0.01, 1.0)
+    };
+    let f = if floor_frac.is_nan() {
+        0.0
+    } else {
+        floor_frac.clamp(0.0, 1.0)
+    };
     let floor = f * e;
     floor + (e - floor) * d.powi(level.min(TILE_LEVEL as u32) as i32)
 }
@@ -2666,7 +3032,13 @@ fn geom_err_with_floor(info: &PatchSelfInfo, level: u32, decay: f32, floor_frac:
 /// below `min_gain` is never taken (that patch stops there; NaN `min_gain` counts as 0). With `floor_frac` 0 and `min_gain` 0
 /// the result equals `allocate_levels_decay`. Budget is a hard limit. Deterministic. Not wired.
 #[allow(dead_code)]
-fn allocate_levels_floor(patches: &[SagePatch], quad_budget: f64, decay: f32, floor_frac: f32, min_gain: f32) -> Vec<u32> {
+fn allocate_levels_floor(
+    patches: &[SagePatch],
+    quad_budget: f64,
+    decay: f32,
+    floor_frac: f32,
+    min_gain: f32,
+) -> Vec<u32> {
     let min_gain = if min_gain.is_nan() { 0.0 } else { min_gain };
     let mut levels = vec![0u32; patches.len()];
     let mut used = patches.len() as f64;
@@ -2674,11 +3046,21 @@ fn allocate_levels_floor(patches: &[SagePatch], quad_budget: f64, decay: f32, fl
     let push = |heap: &mut std::collections::BinaryHeap<RefineStep>, idx: usize, level: u32| {
         if level < TILE_LEVEL as u32 {
             let p = &patches[idx];
-            let w = if p.importance.is_finite() { p.importance.max(0.0) } else { 0.0 };
-            let gain = w * (geom_err_with_floor(&p.info, level, decay, floor_frac) - geom_err_with_floor(&p.info, level + 1, decay, floor_frac));
+            let w = if p.importance.is_finite() {
+                p.importance.max(0.0)
+            } else {
+                0.0
+            };
+            let gain = w
+                * (geom_err_with_floor(&p.info, level, decay, floor_frac)
+                    - geom_err_with_floor(&p.info, level + 1, decay, floor_frac));
             let utility = gain as f64 / (level_quads(level + 1) - level_quads(level));
             if utility > 0.0 && gain >= min_gain {
-                heap.push(RefineStep { utility, idx, level });
+                heap.push(RefineStep {
+                    utility,
+                    idx,
+                    level,
+                });
             }
         }
     };
@@ -2701,11 +3083,23 @@ fn allocate_levels_floor(patches: &[SagePatch], quad_budget: f64, decay: f32, fl
 /// error or a full floor (`floor_frac` 1). A non-finite `px_per_unit` counts as 0, a NaN `min_px` as 0.
 /// Larger `min_px` never gives a larger level. Not wired.
 #[allow(dead_code)]
-fn stop_level(info: &PatchSelfInfo, decay: f32, floor_frac: f32, px_per_unit: f32, min_px: f32) -> u32 {
-    let k = if px_per_unit.is_finite() { px_per_unit.max(0.0) } else { 0.0 };
+fn stop_level(
+    info: &PatchSelfInfo,
+    decay: f32,
+    floor_frac: f32,
+    px_per_unit: f32,
+    min_px: f32,
+) -> u32 {
+    let k = if px_per_unit.is_finite() {
+        px_per_unit.max(0.0)
+    } else {
+        0.0
+    };
     let m = if min_px.is_nan() { 0.0 } else { min_px };
     for l in 0..TILE_LEVEL as u32 {
-        let gain = (geom_err_with_floor(info, l, decay, floor_frac) - geom_err_with_floor(info, l + 1, decay, floor_frac)) * k;
+        let gain = (geom_err_with_floor(info, l, decay, floor_frac)
+            - geom_err_with_floor(info, l + 1, decay, floor_frac))
+            * k;
         if gain <= m {
             return l;
         }
@@ -2717,19 +3111,41 @@ fn stop_level(info: &PatchSelfInfo, decay: f32, floor_frac: f32, px_per_unit: f3
 /// than `patches` means no caps). With every cap at `TILE_LEVEL` the result equals `allocate_levels_floor(.., 0.0)`. Budget is a
 /// hard limit. Deterministic. Not wired.
 #[allow(dead_code)]
-fn allocate_levels_capped(patches: &[SagePatch], quad_budget: f64, decay: f32, floor_frac: f32, caps: &[u32]) -> Vec<u32> {
-    let cap = |i: usize| if caps.len() == patches.len() { caps[i].min(TILE_LEVEL as u32) } else { TILE_LEVEL as u32 };
+fn allocate_levels_capped(
+    patches: &[SagePatch],
+    quad_budget: f64,
+    decay: f32,
+    floor_frac: f32,
+    caps: &[u32],
+) -> Vec<u32> {
+    let cap = |i: usize| {
+        if caps.len() == patches.len() {
+            caps[i].min(TILE_LEVEL as u32)
+        } else {
+            TILE_LEVEL as u32
+        }
+    };
     let mut levels = vec![0u32; patches.len()];
     let mut used = patches.len() as f64;
     let mut heap = std::collections::BinaryHeap::new();
     let push = |heap: &mut std::collections::BinaryHeap<RefineStep>, idx: usize, level: u32| {
         if level < cap(idx) {
             let p = &patches[idx];
-            let w = if p.importance.is_finite() { p.importance.max(0.0) } else { 0.0 };
-            let gain = w * (geom_err_with_floor(&p.info, level, decay, floor_frac) - geom_err_with_floor(&p.info, level + 1, decay, floor_frac));
+            let w = if p.importance.is_finite() {
+                p.importance.max(0.0)
+            } else {
+                0.0
+            };
+            let gain = w
+                * (geom_err_with_floor(&p.info, level, decay, floor_frac)
+                    - geom_err_with_floor(&p.info, level + 1, decay, floor_frac));
             let utility = gain as f64 / (level_quads(level + 1) - level_quads(level));
             if utility > 0.0 {
-                heap.push(RefineStep { utility, idx, level });
+                heap.push(RefineStep {
+                    utility,
+                    idx,
+                    level,
+                });
             }
         }
     };
@@ -2763,7 +3179,14 @@ enum SageMode {
 
 impl SageMode {
     #[allow(dead_code)]
-    const ALL: [SageMode; 6] = [SageMode::Original, SageMode::ImprovedLod, SageMode::SelfDescribing, SageMode::Perceptual, SageMode::Temporal, SageMode::Full];
+    const ALL: [SageMode; 6] = [
+        SageMode::Original,
+        SageMode::ImprovedLod,
+        SageMode::SelfDescribing,
+        SageMode::Perceptual,
+        SageMode::Temporal,
+        SageMode::Full,
+    ];
 
     /// "A".."F" (case-insensitive) or the lower-case name (`original`, `improved`, `self`, `perceptual`, `temporal`, `full`).
     #[allow(dead_code)]
@@ -2786,7 +3209,14 @@ impl SageMode {
 
     #[allow(dead_code)]
     fn label(self) -> &'static str {
-        ["original", "improved LOD", "self-describing", "perceptual", "temporal", "full SAGE"][SageMode::ALL.iter().position(|&m| m == self).unwrap_or(0)]
+        [
+            "original",
+            "improved LOD",
+            "self-describing",
+            "perceptual",
+            "temporal",
+            "full SAGE",
+        ][SageMode::ALL.iter().position(|&m| m == self).unwrap_or(0)]
     }
 }
 
@@ -2825,9 +3255,22 @@ mod sage_mode_switch_tests {
     #[test]
     fn caps_hud_line_off_on_and_over_limit() {
         assert_eq!(sage_caps_hud_line(false, &[], 10), "SAGE caps: off");
-        assert_eq!(sage_caps_hud_line(true, &[3, u32::MAX, 0, u32::MAX], 4), "SAGE caps: on 2 capped / 4");
-        assert_eq!(sage_caps_hud_line(true, &[], SAGE_CAPS_MAX_PATCHES + 1), format!("SAGE caps: off ({} patches > {} limit)", SAGE_CAPS_MAX_PATCHES + 1, SAGE_CAPS_MAX_PATCHES));
-        assert_eq!(sage_caps_hud_line(true, &[], 0), "SAGE caps: on 0 capped / 0");
+        assert_eq!(
+            sage_caps_hud_line(true, &[3, u32::MAX, 0, u32::MAX], 4),
+            "SAGE caps: on 2 capped / 4"
+        );
+        assert_eq!(
+            sage_caps_hud_line(true, &[], SAGE_CAPS_MAX_PATCHES + 1),
+            format!(
+                "SAGE caps: off ({} patches > {} limit)",
+                SAGE_CAPS_MAX_PATCHES + 1,
+                SAGE_CAPS_MAX_PATCHES
+            )
+        );
+        assert_eq!(
+            sage_caps_hud_line(true, &[], 0),
+            "SAGE caps: on 0 capped / 0"
+        );
     }
 
     #[test]
@@ -2888,14 +3331,25 @@ struct SageFrameMetrics {
 /// original engine model) does not know and spends on them. Deterministic apart from `cpu_ms`. Budgets: `quads <= max(budget,
 /// visible patch count)` (A: all patches). Not wired.
 #[allow(dead_code)]
-fn run_sage_path(mode: SageMode, frames: &[Vec<SagePatch>], tabs: &[Vec<f32>], cfg: &SageRunConfig) -> Vec<SageFrameMetrics> {
+fn run_sage_path(
+    mode: SageMode,
+    frames: &[Vec<SagePatch>],
+    tabs: &[Vec<f32>],
+    cfg: &SageRunConfig,
+) -> Vec<SageFrameMetrics> {
     run_sage_path_px(mode, frames, tabs, cfg, None)
 }
 
 /// `run_sage_path` with the projected patch edge length in px per frame and patch (`bench::bench_frames_px`), which fills
 /// `err_px_mean` / `err_px_max`; `None` leaves them 0.
 #[allow(dead_code)]
-fn run_sage_path_px(mode: SageMode, frames: &[Vec<SagePatch>], tabs: &[Vec<f32>], cfg: &SageRunConfig, px: Option<&[Vec<f32>]>) -> Vec<SageFrameMetrics> {
+fn run_sage_path_px(
+    mode: SageMode,
+    frames: &[Vec<SagePatch>],
+    tabs: &[Vec<f32>],
+    cfg: &SageRunConfig,
+    px: Option<&[Vec<f32>]>,
+) -> Vec<SageFrameMetrics> {
     let mut prev: Vec<u32> = Vec::new();
     let mut prev_vis: Vec<bool> = Vec::new();
     let mut prev_live_flag: Vec<bool> = Vec::new();
@@ -2903,12 +3357,27 @@ fn run_sage_path_px(mode: SageMode, frames: &[Vec<SagePatch>], tabs: &[Vec<f32>]
     let mut out = Vec::with_capacity(frames.len());
     for (f, all) in frames.iter().enumerate() {
         // `vis` = truly visible patches (scored); `live` = patches the allocator spends on (mode F adds held ones)
-        let vis: Vec<usize> = (0..all.len()).filter(|&i| all[i].importance > 0.0).collect();
-        let held: Vec<SagePatch> = if mode == SageMode::Full && cfg.hold_frames > 0 { hold_visible(&mut hold, all, cfg.hold_frames) } else { all.clone() };
-        let live: Vec<usize> = (0..held.len()).filter(|&i| held[i].importance > 0.0).collect();
+        let vis: Vec<usize> = (0..all.len())
+            .filter(|&i| all[i].importance > 0.0)
+            .collect();
+        let held: Vec<SagePatch> = if mode == SageMode::Full && cfg.hold_frames > 0 {
+            hold_visible(&mut hold, all, cfg.hold_frames)
+        } else {
+            all.clone()
+        };
+        let live: Vec<usize> = (0..held.len())
+            .filter(|&i| held[i].importance > 0.0)
+            .collect();
         let p: Vec<SagePatch> = live.iter().map(|&i| held[i]).collect();
-        let prev_live: Vec<u32> = if prev.len() == all.len() { live.iter().map(|&i| prev[i]).collect() } else { Vec::new() };
-        let was_live: Vec<bool> = live.iter().map(|&i| prev_live_flag.get(i).copied().unwrap_or(false)).collect();
+        let prev_live: Vec<u32> = if prev.len() == all.len() {
+            live.iter().map(|&i| prev[i]).collect()
+        } else {
+            Vec::new()
+        };
+        let was_live: Vec<bool> = live
+            .iter()
+            .map(|&i| prev_live_flag.get(i).copied().unwrap_or(false))
+            .collect();
         let t0 = std::time::Instant::now();
         let full: Vec<u32> = match mode {
             SageMode::Original => distance_lod_levels(all, cfg.budget),
@@ -2916,18 +3385,52 @@ fn run_sage_path_px(mode: SageMode, frames: &[Vec<SagePatch>], tabs: &[Vec<f32>]
                 let lv = match mode {
                     SageMode::ImprovedLod => distance_lod_levels(&p, cfg.budget),
                     SageMode::SelfDescribing => allocate_levels(&p, cfg.budget),
-                    SageMode::Perceptual => allocate_levels_floor(&p, cfg.budget, cfg.decay, cfg.floor_frac, 0.0),
+                    SageMode::Perceptual => {
+                        allocate_levels_floor(&p, cfg.budget, cfg.decay, cfg.floor_frac, 0.0)
+                    }
                     SageMode::Temporal => {
-                        let pl = if prev_live.len() == p.len() { entry_prev(&prev_live, &was_live, &allocate_levels(&p, cfg.budget)) } else { prev_live.clone() };
+                        let pl = if prev_live.len() == p.len() {
+                            entry_prev(&prev_live, &was_live, &allocate_levels(&p, cfg.budget))
+                        } else {
+                            prev_live.clone()
+                        };
                         allocate_levels_stable(&pl, &p, cfg.budget, cfg.max_step)
                     }
                     _ => {
-                        let caps: Vec<u32> = p.iter().map(|x| stop_level(&x.info, cfg.decay, cfg.floor_frac, cfg.px_per_unit, cfg.min_px)).collect();
-                        let target = allocate_levels_capped(&p, cfg.budget, cfg.decay, cfg.floor_frac, &caps);
+                        let caps: Vec<u32> = p
+                            .iter()
+                            .map(|x| {
+                                stop_level(
+                                    &x.info,
+                                    cfg.decay,
+                                    cfg.floor_frac,
+                                    cfg.px_per_unit,
+                                    cfg.min_px,
+                                )
+                            })
+                            .collect();
+                        let target = allocate_levels_capped(
+                            &p,
+                            cfg.budget,
+                            cfg.decay,
+                            cfg.floor_frac,
+                            &caps,
+                        );
                         if prev_live.len() == target.len() {
                             let prev_live = entry_prev(&prev_live, &was_live, &target);
-                            let lim: Vec<u32> = target.iter().zip(&prev_live).map(|(&t, &q)| t.clamp(q.saturating_sub(cfg.max_step), q + cfg.max_step).min(TILE_LEVEL as u32)).collect();
-                            if levels_quads(&lim) <= cfg.budget.max(p.len() as f64) { lim } else { target }
+                            let lim: Vec<u32> = target
+                                .iter()
+                                .zip(&prev_live)
+                                .map(|(&t, &q)| {
+                                    t.clamp(q.saturating_sub(cfg.max_step), q + cfg.max_step)
+                                        .min(TILE_LEVEL as u32)
+                                })
+                                .collect();
+                            if levels_quads(&lim) <= cfg.budget.max(p.len() as f64) {
+                                lim
+                            } else {
+                                target
+                            }
                         } else {
                             target
                         }
@@ -2941,23 +3444,67 @@ fn run_sage_path_px(mode: SageMode, frames: &[Vec<SagePatch>], tabs: &[Vec<f32>]
             }
         };
         let cpu_ms = t0.elapsed().as_secs_f64() * 1e3;
-        let at = |i: usize, l: u32| tabs.get(i).and_then(|t| t.get(l as usize).or(t.last())).copied().unwrap_or(0.0) as f64;
-        let weighted_error: f64 = vis.iter().map(|&i| all[i].importance as f64 * at(i, full[i])).sum();
+        let at = |i: usize, l: u32| {
+            tabs.get(i)
+                .and_then(|t| t.get(l as usize).or(t.last()))
+                .copied()
+                .unwrap_or(0.0) as f64
+        };
+        let weighted_error: f64 = vis
+            .iter()
+            .map(|&i| all[i].importance as f64 * at(i, full[i]))
+            .sum();
         let (pop, cache_hit) = if prev.len() == full.len() {
             let hits = vis.iter().filter(|&&i| prev[i] == full[i]).count();
-            (pop_score(&prev, &full, &vec![1.0; full.len()]), if vis.is_empty() { 1.0 } else { hits as f32 / vis.len() as f32 })
+            (
+                pop_score(&prev, &full, &vec![1.0; full.len()]),
+                if vis.is_empty() {
+                    1.0
+                } else {
+                    hits as f32 / vis.len() as f32
+                },
+            )
         } else {
             (0.0, 1.0)
         };
         let (err_px_mean, err_px_max) = match px.and_then(|p| p.get(f)) {
             Some(sz) if !vis.is_empty() => {
-                let e: Vec<f64> = vis.iter().map(|&i| at(i, full[i]) * sz.get(i).copied().unwrap_or(0.0) as f64).collect();
-                (e.iter().sum::<f64>() / e.len() as f64, e.iter().cloned().fold(0.0, f64::max))
+                let e: Vec<f64> = vis
+                    .iter()
+                    .map(|&i| at(i, full[i]) * sz.get(i).copied().unwrap_or(0.0) as f64)
+                    .collect();
+                (
+                    e.iter().sum::<f64>() / e.len() as f64,
+                    e.iter().cloned().fold(0.0, f64::max),
+                )
             }
             _ => (0.0, 0.0),
         };
-        let pop_vis = if prev.len() == full.len() && prev_vis.len() == full.len() { vis.iter().filter(|&&i| prev_vis[i]).map(|&i| (full[i] as i64 - prev[i] as i64).unsigned_abs() as f32).sum() } else { 0.0 };
-        out.push(SageFrameMetrics { mode, frame: f, quads: if mode == SageMode::Original { levels_quads(&full) } else { live.iter().map(|&i| level_quads(full[i])).sum() }, weighted_error, pop, cache_hit, cpu_ms, gpu_ms: None, pop_vis, err_px_mean, err_px_max });
+        let pop_vis = if prev.len() == full.len() && prev_vis.len() == full.len() {
+            vis.iter()
+                .filter(|&&i| prev_vis[i])
+                .map(|&i| (full[i] as i64 - prev[i] as i64).unsigned_abs() as f32)
+                .sum()
+        } else {
+            0.0
+        };
+        out.push(SageFrameMetrics {
+            mode,
+            frame: f,
+            quads: if mode == SageMode::Original {
+                levels_quads(&full)
+            } else {
+                live.iter().map(|&i| level_quads(full[i])).sum()
+            },
+            weighted_error,
+            pop,
+            cache_hit,
+            cpu_ms,
+            gpu_ms: None,
+            pop_vis,
+            err_px_mean,
+            err_px_max,
+        });
         prev_vis = all.iter().map(|p| p.importance > 0.0).collect();
         prev_live_flag = (0..held.len()).map(|i| held[i].importance > 0.0).collect();
         prev = full;
@@ -2973,7 +3520,11 @@ fn entry_prev(prev: &[u32], was_live: &[bool], target: &[u32]) -> Vec<u32> {
     if prev.len() != was_live.len() || prev.len() != target.len() {
         return prev.to_vec();
     }
-    prev.iter().zip(was_live).zip(target).map(|((&p, &w), &t)| if w { p } else { t }).collect()
+    prev.iter()
+        .zip(was_live)
+        .zip(target)
+        .map(|((&p, &w), &t)| if w { p } else { t })
+        .collect()
 }
 
 /// Allocator levels -> per-patch cap words for the cull shader (`caps[pid]`, a level L means at most 4^L quads for the patch, the
@@ -2985,7 +3536,17 @@ pub(crate) fn caps_from_levels(levels: &[u32], visible: &[bool]) -> Vec<u32> {
     if levels.len() != visible.len() {
         return vec![u32::MAX; levels.len()];
     }
-    levels.iter().zip(visible).map(|(&l, &v)| if v { l.min(SHADER_MAX_LEVEL as u32) } else { u32::MAX }).collect()
+    levels
+        .iter()
+        .zip(visible)
+        .map(|(&l, &v)| {
+            if v {
+                l.min(SHADER_MAX_LEVEL as u32)
+            } else {
+                u32::MAX
+            }
+        })
+        .collect()
 }
 
 /// State of `hold_visible`: the last visible importance of each patch and the frames since it was visible.
@@ -3002,7 +3563,11 @@ struct VisibleHold {
 /// a patch count different from the state's resets the state. Held importance never exceeds the last visible importance.
 /// Deterministic. Not wired.
 #[allow(dead_code)]
-fn hold_visible(state: &mut VisibleHold, patches: &[SagePatch], hold_frames: u32) -> Vec<SagePatch> {
+fn hold_visible(
+    state: &mut VisibleHold,
+    patches: &[SagePatch],
+    hold_frames: u32,
+) -> Vec<SagePatch> {
     if state.last.len() != patches.len() || state.age.len() != patches.len() {
         state.last = vec![0.0; patches.len()];
         state.age = vec![u32::MAX; patches.len()];
@@ -3017,7 +3582,8 @@ fn hold_visible(state: &mut VisibleHold, patches: &[SagePatch], hold_frames: u32
                 state.age[i] = 0;
             } else if state.age[i] < hold_frames {
                 state.age[i] += 1;
-                out.importance = state.last[i] * (1.0 - state.age[i] as f32 / (hold_frames as f32 + 1.0));
+                out.importance =
+                    state.last[i] * (1.0 - state.age[i] as f32 / (hold_frames as f32 + 1.0));
             } else {
                 state.age[i] = state.age[i].saturating_add(1).max(hold_frames);
             }
@@ -3039,13 +3605,19 @@ fn disp_level_errors(tile: &[f32], res: usize, max_level: u32) -> Vec<f32> {
     if res < 2 || tile.len() != res * res {
         return vec![0.0; n];
     }
-    let t: Vec<f32> = tile.iter().map(|&x| if x.is_finite() { x } else { 0.0 }).collect();
+    let t: Vec<f32> = tile
+        .iter()
+        .map(|&x| if x.is_finite() { x } else { 0.0 })
+        .collect();
     let peak = t.iter().fold(0.0f32, |m, &x| m.max(x.abs()));
     if peak <= 0.0 {
         return vec![0.0; n];
     }
     let sample = |u: f32, v: f32| -> f32 {
-        let (fx, fy) = (u.clamp(0.0, 1.0) * (res - 1) as f32, v.clamp(0.0, 1.0) * (res - 1) as f32);
+        let (fx, fy) = (
+            u.clamp(0.0, 1.0) * (res - 1) as f32,
+            v.clamp(0.0, 1.0) * (res - 1) as f32,
+        );
         let (x0, y0) = ((fx as usize).min(res - 2), (fy as usize).min(res - 2));
         let (ax, ay) = (fx - x0 as f32, fy - y0 as f32);
         let at = |x: usize, y: usize| t[y * res + x];
@@ -3059,12 +3631,22 @@ fn disp_level_errors(tile: &[f32], res: usize, max_level: u32) -> Vec<f32> {
             if c >= res - 1 {
                 return 0.0;
             }
-            let nodes: Vec<f32> = (0..(c + 1) * (c + 1)).map(|k| sample((k % (c + 1)) as f32 / c as f32, (k / (c + 1)) as f32 / c as f32)).collect();
+            let nodes: Vec<f32> = (0..(c + 1) * (c + 1))
+                .map(|k| {
+                    sample(
+                        (k % (c + 1)) as f32 / c as f32,
+                        (k / (c + 1)) as f32 / c as f32,
+                    )
+                })
+                .collect();
             let mut worst = 0.0f32;
             for y in 0..res {
                 for x in 0..res {
                     let (u, v) = (x as f32 / (res - 1) as f32, y as f32 / (res - 1) as f32);
-                    let (ci, cj) = (((u * c as f32) as usize).min(c - 1), ((v * c as f32) as usize).min(c - 1));
+                    let (ci, cj) = (
+                        ((u * c as f32) as usize).min(c - 1),
+                        ((v * c as f32) as usize).min(c - 1),
+                    );
                     let (fu, fv) = (u * c as f32 - ci as f32, v * c as f32 - cj as f32);
                     let nd = |a: usize, b: usize| nodes[b * (c + 1) + a];
                     let top = nd(ci, cj) * (1.0 - fu) + nd(ci + 1, cj) * fu;
@@ -3084,16 +3666,30 @@ fn disp_level_errors(tile: &[f32], res: usize, max_level: u32) -> Vec<f32> {
 fn distance_lod_levels(patches: &[SagePatch], quad_budget: f64) -> Vec<u32> {
     let logd: Vec<f32> = patches
         .iter()
-        .map(|p| if p.distance.is_finite() { p.distance.max(1e-6).log2() } else { f32::INFINITY })
+        .map(|p| {
+            if p.distance.is_finite() {
+                p.distance.max(1e-6).log2()
+            } else {
+                f32::INFINITY
+            }
+        })
         .collect();
-    let at = |s: f32| -> Vec<u32> { logd.iter().map(|&ld| (s - ld).floor().clamp(0.0, TILE_LEVEL as f32) as u32).collect() };
+    let at = |s: f32| -> Vec<u32> {
+        logd.iter()
+            .map(|&ld| (s - ld).floor().clamp(0.0, TILE_LEVEL as f32) as u32)
+            .collect()
+    };
     let (mut lo, mut hi) = (-64.0f32, 64.0f32);
     if levels_quads(&at(lo)) > quad_budget {
         return at(lo);
     }
     for _ in 0..40 {
         let mid = 0.5 * (lo + hi);
-        if levels_quads(&at(mid)) <= quad_budget { lo = mid } else { hi = mid }
+        if levels_quads(&at(mid)) <= quad_budget {
+            lo = mid
+        } else {
+            hi = mid
+        }
     }
     at(lo)
 }
@@ -3109,18 +3705,29 @@ const STABLE_MARGIN: f64 = 1.0;
 /// with the best steps toward the target (within `max_step`, margin ignored). `prev` of a different
 /// length than `patches` is ignored (plain allocation). Deterministic. Not wired.
 #[allow(dead_code)]
-fn allocate_levels_stable(prev: &[u32], patches: &[SagePatch], quad_budget: f64, max_step: u32) -> Vec<u32> {
+fn allocate_levels_stable(
+    prev: &[u32],
+    patches: &[SagePatch],
+    quad_budget: f64,
+    max_step: u32,
+) -> Vec<u32> {
     let target = allocate_levels(patches, quad_budget);
     if prev.len() != patches.len() {
         return target;
     }
     let util = |i: usize, l: u32| refine_utility(&patches[i].info, l, patches[i].importance);
-    let lambda = (0..patches.len()).filter(|&i| target[i] > 0).map(|i| util(i, target[i] - 1)).fold(f64::INFINITY, f64::min);
+    let lambda = (0..patches.len())
+        .filter(|&i| target[i] > 0)
+        .map(|i| util(i, target[i] - 1))
+        .fold(f64::INFINITY, f64::min);
     let lambda = if lambda.is_finite() { lambda } else { 0.0 };
     let mut levels: Vec<u32> = (0..patches.len())
         .map(|i| {
             let p = prev[i].min(TILE_LEVEL as u32);
-            let cand = target[i].clamp(p.saturating_sub(max_step), (p + max_step).min(TILE_LEVEL as u32));
+            let cand = target[i].clamp(
+                p.saturating_sub(max_step),
+                (p + max_step).min(TILE_LEVEL as u32),
+            );
             if cand > p && util(i, p) >= lambda * (1.0 + STABLE_MARGIN) {
                 cand
             } else if cand < p && util(i, p - 1) < lambda / (1.0 + STABLE_MARGIN) {
@@ -3133,17 +3740,25 @@ fn allocate_levels_stable(prev: &[u32], patches: &[SagePatch], quad_budget: f64,
     let mut used = levels_quads(&levels).max(patches.len() as f64);
     if used > quad_budget {
         let mut heap = std::collections::BinaryHeap::new();
-        let push = |heap: &mut std::collections::BinaryHeap<std::cmp::Reverse<RefineStep>>, idx: usize, level: u32| {
+        let push = |heap: &mut std::collections::BinaryHeap<std::cmp::Reverse<RefineStep>>,
+                    idx: usize,
+                    level: u32| {
             if level > 0 {
                 let p = &patches[idx];
-                heap.push(std::cmp::Reverse(RefineStep { utility: refine_utility(&p.info, level - 1, p.importance), idx, level: level - 1 }));
+                heap.push(std::cmp::Reverse(RefineStep {
+                    utility: refine_utility(&p.info, level - 1, p.importance),
+                    idx,
+                    level: level - 1,
+                }));
             }
         };
         for i in 0..levels.len() {
             push(&mut heap, i, levels[i]);
         }
         while used > quad_budget {
-            let Some(std::cmp::Reverse(s)) = heap.pop() else { break };
+            let Some(std::cmp::Reverse(s)) = heap.pop() else {
+                break;
+            };
             used -= level_quads(s.level + 1) - level_quads(s.level);
             levels[s.idx] = s.level;
             push(&mut heap, s.idx, s.level);
@@ -3151,12 +3766,18 @@ fn allocate_levels_stable(prev: &[u32], patches: &[SagePatch], quad_budget: f64,
     }
     // Spare budget (held patches under-use it): fill toward the target with the best steps, still within `max_step` of prev.
     if used < quad_budget {
-        let room = |i: usize, l: u32| l < target[i] && l < (prev[i].min(TILE_LEVEL as u32) + max_step).min(TILE_LEVEL as u32);
+        let room = |i: usize, l: u32| {
+            l < target[i] && l < (prev[i].min(TILE_LEVEL as u32) + max_step).min(TILE_LEVEL as u32)
+        };
         let mut heap = std::collections::BinaryHeap::new();
         for i in 0..levels.len() {
             let u = util(i, levels[i]);
             if room(i, levels[i]) && u > 0.0 {
-                heap.push(RefineStep { utility: u, idx: i, level: levels[i] });
+                heap.push(RefineStep {
+                    utility: u,
+                    idx: i,
+                    level: levels[i],
+                });
             }
         }
         while let Some(s) = heap.pop() {
@@ -3166,7 +3787,11 @@ fn allocate_levels_stable(prev: &[u32], patches: &[SagePatch], quad_budget: f64,
                 levels[s.idx] = s.level + 1;
                 let u = util(s.idx, s.level + 1);
                 if room(s.idx, s.level + 1) && u > 0.0 {
-                    heap.push(RefineStep { utility: u, idx: s.idx, level: s.level + 1 });
+                    heap.push(RefineStep {
+                        utility: u,
+                        idx: s.idx,
+                        level: s.level + 1,
+                    });
                 }
             }
         }
@@ -3188,7 +3813,14 @@ fn self_info_from_patch(p: &[Vec3; 4], n: &[Vec3; 4], disp_max: f32) -> PatchSel
         let (a, b) = (n[i].normalize_or_zero(), n[(i + 1) % 4].normalize_or_zero());
         ang += a.dot(b).clamp(-1.0, 1.0).acos();
     }
-    PatchSelfInfo { geom_err: fin(geom_err), disp_max: fin(disp_max), curvature: fin(ang * 0.25), uncertainty: 0, tile_state: 0, age_frames: 0 }
+    PatchSelfInfo {
+        geom_err: fin(geom_err),
+        disp_max: fin(disp_max),
+        curvature: fin(ang * 0.25),
+        uncertainty: 0,
+        tile_state: 0,
+        age_frames: 0,
+    }
 }
 
 /// SAGE: the three per-frame budgets. `quads` = drawn quads (GPU work), `resident_bytes` = displacement tiles kept in memory,
@@ -3222,18 +3854,37 @@ struct FramePlan {
 /// documented by the three planners (dirty tiles stay resident and one starved upload per frame may exceed their budgets).
 /// `prev_levels` of another length is ignored. Deterministic. Not wired.
 #[allow(dead_code)]
-fn plan_frame(prev_levels: &[u32], patches: &[SagePatch], tile_bytes: u64, budgets: &SageBudgets, max_step: u32) -> FramePlan {
+fn plan_frame(
+    prev_levels: &[u32],
+    patches: &[SagePatch],
+    tile_bytes: u64,
+    budgets: &SageBudgets,
+    max_step: u32,
+) -> FramePlan {
     let levels = allocate_levels_stable(prev_levels, patches, budgets.quads, max_step);
     let infos: Vec<PatchSelfInfo> = patches.iter().map(|p| p.info).collect();
     let importance: Vec<f32> = patches.iter().map(|p| p.importance).collect();
     let resident = plan_residency(&infos, &importance, tile_bytes, budgets.resident_bytes);
-    let waiting: Vec<usize> = (0..patches.len()).filter(|&i| resident[i] && infos[i].tile_state == 3).collect();
+    let waiting: Vec<usize> = (0..patches.len())
+        .filter(|&i| resident[i] && infos[i].tile_state == 3)
+        .collect();
     let items: Vec<UploadItem> = waiting
         .iter()
-        .map(|&i| UploadItem { importance: importance[i], age_frames: infos[i].age_frames, bytes: tile_bytes })
+        .map(|&i| UploadItem {
+            importance: importance[i],
+            age_frames: infos[i].age_frames,
+            bytes: tile_bytes,
+        })
         .collect();
-    let uploads = plan_uploads(&items, budgets.upload_bytes, PLAN_UPLOAD_AGE_CAP).into_iter().map(|k| waiting[k]).collect();
-    FramePlan { levels, resident, uploads }
+    let uploads = plan_uploads(&items, budgets.upload_bytes, PLAN_UPLOAD_AGE_CAP)
+        .into_iter()
+        .map(|k| waiting[k])
+        .collect();
+    FramePlan {
+        levels,
+        resident,
+        uploads,
+    }
 }
 
 /// SAGE: one fresh self-info record per quad of `m` (`self_info_from_patch` on the quad's corners and vertex normals, disp_max 0).
@@ -3243,10 +3894,23 @@ fn mesh_self_infos(m: &Mesh) -> Vec<PatchSelfInfo> {
     m.quads
         .iter()
         .map(|q| {
-            if q.iter().any(|&i| i as usize >= m.pos.len() || i as usize >= m.nrm.len()) {
-                return PatchSelfInfo { geom_err: 0.0, disp_max: 0.0, curvature: 0.0, uncertainty: 0, tile_state: 0, age_frames: 0 };
+            if q.iter()
+                .any(|&i| i as usize >= m.pos.len() || i as usize >= m.nrm.len())
+            {
+                return PatchSelfInfo {
+                    geom_err: 0.0,
+                    disp_max: 0.0,
+                    curvature: 0.0,
+                    uncertainty: 0,
+                    tile_state: 0,
+                    age_frames: 0,
+                };
             }
-            self_info_from_patch(&q.map(|i| m.pos[i as usize]), &q.map(|i| m.nrm[i as usize]), 0.0)
+            self_info_from_patch(
+                &q.map(|i| m.pos[i as usize]),
+                &q.map(|i| m.nrm[i as usize]),
+                0.0,
+            )
         })
         .collect()
 }
@@ -3261,8 +3925,15 @@ fn sage_hud_line(levels: &[u32], baseline: &[u32], patches: &[SagePatch]) -> Str
     }
     let fin = |v: f64| if v.is_finite() { v } else { 0.0 };
     let (qa, qb) = (levels_quads(levels), levels_quads(baseline));
-    let (ea, eb) = (fin(weighted_error(patches, levels)), fin(weighted_error(patches, baseline)));
-    let gain = if eb > 0.0 { fin((1.0 - ea / eb) * 100.0) } else { 0.0 };
+    let (ea, eb) = (
+        fin(weighted_error(patches, levels)),
+        fin(weighted_error(patches, baseline)),
+    );
+    let gain = if eb > 0.0 {
+        fin((1.0 - ea / eb) * 100.0)
+    } else {
+        0.0
+    };
     format!("SAGE q={qa:.0} e={ea:.2} | base q={qb:.0} e={eb:.2} | gain={gain:.1}%")
 }
 
@@ -3273,12 +3944,25 @@ fn sage_hud_line(levels: &[u32], baseline: &[u32], patches: &[SagePatch]) -> Str
 /// (clamped 0..1); motion 0; importance = `visual_importance`. Quads behind the camera or back-facing (n.v <= 0) get importance 0,
 /// so closed cages spend nothing on their far side. `infos` shorter than the quad list falls back to a zero record. Not wired.
 #[allow(dead_code)]
-fn cage_patches(m: &Mesh, infos: &[PatchSelfInfo], eye: Vec3, fov_y: f32, screen_h_px: f32) -> Vec<SagePatch> {
+fn cage_patches(
+    m: &Mesh,
+    infos: &[PatchSelfInfo],
+    eye: Vec3,
+    fov_y: f32,
+    screen_h_px: f32,
+) -> Vec<SagePatch> {
     cage_patches_look(m, infos, eye, Vec3::ZERO, fov_y, screen_h_px)
 }
 
 /// `cage_patches` for a camera that looks at `target` instead of the origin (the real orbit camera). Same rules otherwise.
-fn cage_patches_look(m: &Mesh, infos: &[PatchSelfInfo], eye: Vec3, target: Vec3, fov_y: f32, screen_h_px: f32) -> Vec<SagePatch> {
+fn cage_patches_look(
+    m: &Mesh,
+    infos: &[PatchSelfInfo],
+    eye: Vec3,
+    target: Vec3,
+    fov_y: f32,
+    screen_h_px: f32,
+) -> Vec<SagePatch> {
     let fwd = (target - eye).normalize_or_zero();
     let mut right = fwd.cross(Vec3::Y).normalize_or_zero();
     if right == Vec3::ZERO {
@@ -3286,30 +3970,65 @@ fn cage_patches_look(m: &Mesh, infos: &[PatchSelfInfo], eye: Vec3, target: Vec3,
     }
     let up = right.cross(fwd);
     let th = (fov_y * 0.5).tan();
-    let zero = PatchSelfInfo { geom_err: 0.0, disp_max: 0.0, curvature: 0.0, uncertainty: 0, tile_state: 0, age_frames: 0 };
+    let zero = PatchSelfInfo {
+        geom_err: 0.0,
+        disp_max: 0.0,
+        curvature: 0.0,
+        uncertainty: 0,
+        tile_state: 0,
+        age_frames: 0,
+    };
     m.quads
         .iter()
         .enumerate()
         .map(|(qi, q)| {
             let info = infos.get(qi).copied().unwrap_or(zero);
-            if q.iter().any(|&i| i as usize >= m.pos.len() || i as usize >= m.nrm.len()) {
-                return SagePatch { info, importance: 0.0, distance: f32::INFINITY };
+            if q.iter()
+                .any(|&i| i as usize >= m.pos.len() || i as usize >= m.nrm.len())
+            {
+                return SagePatch {
+                    info,
+                    importance: 0.0,
+                    distance: f32::INFINITY,
+                };
             }
             let p = q.map(|i| m.pos[i as usize]);
             let centre = (p[0] + p[1] + p[2] + p[3]) * 0.25;
             let rel = centre - eye;
             let distance = rel.length().max(1e-6);
             let depth = rel.dot(fwd);
-            let nrm = q.map(|i| m.nrm[i as usize]).iter().fold(Vec3::ZERO, |a, b| a + *b).normalize_or_zero();
-            let facing = if nrm == Vec3::ZERO { 1.0 } else { nrm.dot(-rel / distance) };
+            let nrm = q
+                .map(|i| m.nrm[i as usize])
+                .iter()
+                .fold(Vec3::ZERO, |a, b| a + *b)
+                .normalize_or_zero();
+            let facing = if nrm == Vec3::ZERO {
+                1.0
+            } else {
+                nrm.dot(-rel / distance)
+            };
             if !(depth > 0.0) || !(facing > 0.0) {
-                return SagePatch { info, importance: 0.0, distance };
+                return SagePatch {
+                    info,
+                    importance: 0.0,
+                    distance,
+                };
             }
             let side_px = patch_s_cpu(&p) * screen_h_px / (2.0 * distance * th);
             let (sx, sy) = (rel.dot(right) / (depth * th), rel.dot(up) / (depth * th));
             let centre_dist = (sx * sx + sy * sy).sqrt() / std::f32::consts::SQRT_2;
-            let importance = visual_importance(side_px * side_px, 1.0 - facing.min(1.0), info.curvature, 0.0, centre_dist);
-            SagePatch { info, importance, distance }
+            let importance = visual_importance(
+                side_px * side_px,
+                1.0 - facing.min(1.0),
+                info.curvature,
+                0.0,
+                centre_dist,
+            );
+            SagePatch {
+                info,
+                importance,
+                distance,
+            }
         })
         .collect()
 }
@@ -3321,20 +4040,38 @@ fn cage_patches_look(m: &Mesh, infos: &[PatchSelfInfo], eye: Vec3, target: Vec3,
 /// from `reference`, the series ends in a floor instead of reaching 0. Non-finite samples are skipped. Length max_level + 1.
 /// Pure measurement for calibrating the error model; not wired.
 #[allow(dead_code)]
-fn measured_level_errors(p: &[Vec3; 4], n: &[Vec3; 4], reference: &dyn Fn((f32, f32)) -> Vec3, max_level: u32) -> Vec<f32> {
+fn measured_level_errors(
+    p: &[Vec3; 4],
+    n: &[Vec3; 4],
+    reference: &dyn Fn((f32, f32)) -> Vec3,
+    max_level: u32,
+) -> Vec<f32> {
     let sc = patch_s_cpu(p);
     (0..=max_level.min(10))
         .map(|l| {
             let c = 1usize << l;
             let verts: Vec<Vec3> = (0..(c + 1) * (c + 1))
-                .map(|k| eval_pos_blend_cpu(p, n, ((k % (c + 1)) as f32 / c as f32, (k / (c + 1)) as f32 / c as f32), 0.75))
+                .map(|k| {
+                    eval_pos_blend_cpu(
+                        p,
+                        n,
+                        (
+                            (k % (c + 1)) as f32 / c as f32,
+                            (k / (c + 1)) as f32 / c as f32,
+                        ),
+                        0.75,
+                    )
+                })
                 .collect();
             let t = (4 * c).max(16).min(256);
             let mut mx = 0.0f32;
             for j in 0..=t {
                 for i in 0..=t {
                     let (u, v) = (i as f32 / t as f32, j as f32 / t as f32);
-                    let (ci, cj) = (((u * c as f32) as usize).min(c - 1), ((v * c as f32) as usize).min(c - 1));
+                    let (ci, cj) = (
+                        ((u * c as f32) as usize).min(c - 1),
+                        ((v * c as f32) as usize).min(c - 1),
+                    );
                     let (fu, fv) = (u * c as f32 - ci as f32, v * c as f32 - cj as f32);
                     let at = |a: usize, b: usize| verts[b * (c + 1) + a];
                     let top = at(ci, cj).lerp(at(ci + 1, cj), fu);
@@ -3345,7 +4082,11 @@ fn measured_level_errors(p: &[Vec3; 4], n: &[Vec3; 4], reference: &dyn Fn((f32, 
                     }
                 }
             }
-            if sc.is_finite() { mx / sc } else { 0.0 }
+            if sc.is_finite() {
+                mx / sc
+            } else {
+                0.0
+            }
         })
         .collect()
 }
@@ -3362,7 +4103,11 @@ fn fit_error_decay(errs: &[f32]) -> f32 {
             cnt += 1;
         }
     }
-    if cnt == 0 { 1.0 } else { (sum / cnt as f64).exp() as f32 }
+    if cnt == 0 {
+        1.0
+    } else {
+        (sum / cnt as f64).exp() as f32
+    }
 }
 
 /// CPU mirror of the `lists` entry packed in cull.wgsl and decoded in shader.wgsl (see docs/ARCHITECTURE.md).
@@ -3399,7 +4144,12 @@ fn unpack_list_entry(v: [u32; 4]) -> ListEntry {
     let tyh = (v[1] >> 27) | ((xh >> 3) << 5);
     ListEntry {
         pid: v[0] & 0x3FF_FFFF,
-        edges: [v[1] & 15, (v[1] >> 4) & 15, (v[1] >> 8) & 15, (v[1] >> 12) & 15],
+        edges: [
+            v[1] & 15,
+            (v[1] >> 4) & 15,
+            (v[1] >> 8) & 15,
+            (v[1] >> 12) & 15,
+        ],
         depth: (v[1] >> 16) & 63,
         tx: v[2] as u64 | ((txh as u64) << 32),
         ty: v[3] as u64 | ((tyh as u64) << 32),
@@ -3418,7 +4168,13 @@ struct UndoBook {
 
 impl UndoBook {
     fn new(cap: u32) -> Self {
-        Self { stack: Vec::new(), free: (0..cap).rev().collect(), stroke: Vec::new(), seen: Default::default(), cap }
+        Self {
+            stack: Vec::new(),
+            free: (0..cap).rev().collect(),
+            stroke: Vec::new(),
+            seen: Default::default(),
+            cap,
+        }
     }
     fn clear(&mut self) {
         *self = Self::new(self.cap);
@@ -3505,7 +4261,9 @@ fn pool_capacity(budget: u64, res: u32) -> u32 {
 /// Total bytes of a tile mix given as (resolution, count) pairs.
 #[allow(dead_code)]
 fn mix_bytes(mix: &[(u32, u32)]) -> u64 {
-    mix.iter().map(|&(r, n)| tile_bytes_for_res(r) * n as u64).sum()
+    mix.iter()
+        .map(|&(r, n)| tile_bytes_for_res(r) * n as u64)
+        .sum()
 }
 
 /// CPU reference for promoting a displacement tile to double resolution. `src` holds (r+1)^2 vertex samples of an r x r cell grid
@@ -3521,7 +4279,8 @@ fn resample_double(src: &[f32], r: usize) -> Vec<f32> {
         for i in 0..m {
             let (i0, j0) = (i / 2, j / 2);
             let (i1, j1) = ((i + 1) / 2, (j + 1) / 2);
-            out[j * m + i] = 0.25 * (src[j0 * n + i0] + src[j0 * n + i1] + src[j1 * n + i0] + src[j1 * n + i1]);
+            out[j * m + i] =
+                0.25 * (src[j0 * n + i0] + src[j0 * n + i1] + src[j1 * n + i0] + src[j1 * n + i1]);
         }
     }
     out
@@ -3554,7 +4313,12 @@ impl TileLru {
 
     /// Up to `n` unpinned tiles, oldest first; ties break by lower tile index so the result is deterministic.
     fn evict_candidates(&self, n: usize) -> Vec<u32> {
-        let mut v: Vec<(u64, u32)> = self.tiles.iter().filter(|(_, e)| !e.1).map(|(&t, e)| (e.0, t)).collect();
+        let mut v: Vec<(u64, u32)> = self
+            .tiles
+            .iter()
+            .filter(|(_, e)| !e.1)
+            .map(|(&t, e)| (e.0, t))
+            .collect();
         v.sort_unstable();
         v.into_iter().take(n).map(|(_, t)| t).collect()
     }
@@ -3591,17 +4355,35 @@ struct PickId {
 #[allow(dead_code)]
 impl PickId {
     fn pack(self) -> Option<[u32; 4]> {
-        if self.pid >= 1 << 26 || self.level > 24 || self.tx >= 1 << 24 || self.ty >= 1 << 24 || self.u8_ > 255 || self.v8 > 255 {
+        if self.pid >= 1 << 26
+            || self.level > 24
+            || self.tx >= 1 << 24
+            || self.ty >= 1 << 24
+            || self.u8_ > 255
+            || self.v8 > 255
+        {
             return None;
         }
-        Some([self.pid | (self.level << 26), self.tx, self.ty, self.u8_ | (self.v8 << 8)])
+        Some([
+            self.pid | (self.level << 26),
+            self.tx,
+            self.ty,
+            self.u8_ | (self.v8 << 8),
+        ])
     }
 
     fn unpack(w: [u32; 4]) -> Option<PickId> {
         if w[0] == u32::MAX {
             return None;
         }
-        Some(PickId { pid: w[0] & 0x03FF_FFFF, level: w[0] >> 26, tx: w[1] & 0x00FF_FFFF, ty: w[2] & 0x00FF_FFFF, u8_: w[3] & 255, v8: (w[3] >> 8) & 255 })
+        Some(PickId {
+            pid: w[0] & 0x03FF_FFFF,
+            level: w[0] >> 26,
+            tx: w[1] & 0x00FF_FFFF,
+            ty: w[2] & 0x00FF_FFFF,
+            u8_: w[3] & 255,
+            v8: (w[3] >> 8) & 255,
+        })
     }
 
     /// In-tile uv from a float in [0,1], rounded to the nearest of 256 steps.
@@ -3626,7 +4408,11 @@ struct DirtyBlocks {
 impl DirtyBlocks {
     fn new(d: u32) -> Self {
         let n = (d + 1 + DIRTY_BLOCK - 1) / DIRTY_BLOCK;
-        Self { d, n, bits: vec![false; (n * n) as usize] }
+        Self {
+            d,
+            n,
+            bits: vec![false; (n * n) as usize],
+        }
     }
 
     /// Marks every block touched by the inclusive texel rect, clamped to the tile. An empty/inverted rect marks nothing.
@@ -3644,7 +4430,11 @@ impl DirtyBlocks {
 
     fn iter(&self) -> impl Iterator<Item = (u32, u32)> + '_ {
         let n = self.n;
-        self.bits.iter().enumerate().filter(|(_, &b)| b).map(move |(i, _)| (i as u32 % n, i as u32 / n))
+        self.bits
+            .iter()
+            .enumerate()
+            .filter(|(_, &b)| b)
+            .map(move |(i, _)| (i as u32 % n, i as u32 / n))
     }
 
     fn count(&self) -> usize {
@@ -3703,7 +4493,14 @@ struct JournalBook {
 #[allow(dead_code)]
 impl JournalBook {
     fn new(budget: u64) -> Self {
-        Self { budget, stack: Vec::new(), stroke: Vec::new(), stroke_bytes: 0, used: 0, next_offset: 0 }
+        Self {
+            budget,
+            stack: Vec::new(),
+            stroke: Vec::new(),
+            stroke_bytes: 0,
+            used: 0,
+            next_offset: 0,
+        }
     }
 
     fn entry_bytes(spans: &[(u32, u32)]) -> u64 {
@@ -3725,7 +4522,11 @@ impl JournalBook {
         self.next_offset += bytes;
         self.used += bytes;
         self.stroke_bytes += bytes;
-        self.stroke.push(JournalEntry { tile, spans, offset });
+        self.stroke.push(JournalEntry {
+            tile,
+            spans,
+            offset,
+        });
         Some(offset)
     }
 
@@ -3775,7 +4576,11 @@ impl PageEntry {
         if w == NO_TILE {
             return None;
         }
-        Some(PageEntry { slot: w & 0x00FF_FFFF, level: (w >> 24) & 7, flags: w >> 27 })
+        Some(PageEntry {
+            slot: w & 0x00FF_FFFF,
+            level: (w >> 24) & 7,
+            flags: w >> 27,
+        })
     }
 }
 
@@ -3791,12 +4596,21 @@ struct CullNode {
 /// Packs a node exactly like the DFS stack entries in cull.wgsl: (d, txl, tyl, txh | tyh << 16), high halves are 16 bits.
 #[allow(dead_code)]
 fn pack_node(n: &CullNode) -> [u32; 4] {
-    [n.d, n.tx as u32, n.ty as u32, (((n.tx >> 32) & 0xFFFF) as u32) | ((((n.ty >> 32) & 0xFFFF) as u32) << 16)]
+    [
+        n.d,
+        n.tx as u32,
+        n.ty as u32,
+        (((n.tx >> 32) & 0xFFFF) as u32) | ((((n.ty >> 32) & 0xFFFF) as u32) << 16),
+    ]
 }
 
 #[allow(dead_code)]
 fn unpack_node(w: [u32; 4]) -> CullNode {
-    CullNode { d: w[0], tx: (w[1] as u64) | (((w[3] & 0xFFFF) as u64) << 32), ty: (w[2] as u64) | (((w[3] >> 16) as u64) << 32) }
+    CullNode {
+        d: w[0],
+        tx: (w[1] as u64) | (((w[3] & 0xFFFF) as u64) << 32),
+        ty: (w[2] as u64) | (((w[3] >> 16) as u64) << 32),
+    }
 }
 
 /// The four children of a packed node with the same u32 shift/or steps cull.wgsl uses (order: (0,0), (1,0), (0,1), (1,1)).
@@ -3806,7 +4620,12 @@ fn node_children_packed(w: [u32; 4]) -> [[u32; 4]; 4] {
     let (cxl, cyl) = (txl << 1, tyl << 1);
     let ch = ((txh << 1) | (txl >> 31)) | (((tyh << 1) | (tyl >> 31)) << 16);
     let cd = w[0] + 1;
-    [[cd, cxl, cyl, ch], [cd, cxl + 1, cyl, ch], [cd, cxl, cyl + 1, ch], [cd, cxl + 1, cyl + 1, ch]]
+    [
+        [cd, cxl, cyl, ch],
+        [cd, cxl + 1, cyl, ch],
+        [cd, cxl, cyl + 1, ch],
+        [cd, cxl + 1, cyl + 1, ch],
+    ]
 }
 
 /// Capacity (in nodes) of one node-queue buffer: 4 children per patch, scaled up slowly with the number of rounds, clamped to [1024, 2^24].
@@ -3860,8 +4679,17 @@ fn human_words(n: f64) -> String {
         return ">1e308".to_string();
     }
     const NAMES: [&str; 11] = [
-        "", "thousand", "million", "billion", "trillion", "quadrillion", "quintillion", "sextillion", "septillion",
-        "octillion", "nonillion",
+        "",
+        "thousand",
+        "million",
+        "billion",
+        "trillion",
+        "quadrillion",
+        "quintillion",
+        "sextillion",
+        "septillion",
+        "octillion",
+        "nonillion",
     ];
     if n < 1000.0 {
         return format!("{:.0}", n);
@@ -3882,7 +4710,11 @@ fn human_words(n: f64) -> String {
     } else {
         format!("{:.2}", v)
     };
-    let s = if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s };
+    let s = if s.contains('.') {
+        s.trim_end_matches('0').trim_end_matches('.').to_string()
+    } else {
+        s
+    };
     format!("{} {}", s, NAMES[idx])
 }
 
@@ -3937,7 +4769,13 @@ impl Ui {
 
     fn hot(&mut self, x: f32, y: f32, w: f32, h: f32, action: Action) {
         let k = self.k;
-        self.buttons.push(Button { x: x * k, y: y * k, w: w * k, h: h * k, action });
+        self.buttons.push(Button {
+            x: x * k,
+            y: y * k,
+            w: w * k,
+            h: h * k,
+            action,
+        });
     }
 
     fn ts(&self, fs: f32) -> f32 {
@@ -3961,7 +4799,7 @@ impl Ui {
         let col = self.c(hex, 1.0);
         let mut cx = px;
         for ch in s.chars() {
-            let g = glyph(ch.to_ascii_uppercase());
+            let g = bl_ui::glyph_extra(ch).unwrap_or_else(|| glyph(ch.to_ascii_uppercase()));
             for (row, bits) in g.iter().enumerate() {
                 let mut c = 0;
                 while c < 5 {
@@ -3994,78 +4832,45 @@ impl Ui {
         let n = len.ceil().max(1.0) as u32;
         for i in 0..=n {
             let t = i as f32 / n as f32;
-            self.fill(x0 + (x1 - x0) * t - th * 0.5, y0 + (y1 - y0) * t - th * 0.5, th, th, hex, 1.0);
+            self.fill(
+                x0 + (x1 - x0) * t - th * 0.5,
+                y0 + (y1 - y0) * t - th * 0.5,
+                th,
+                th,
+                hex,
+                1.0,
+            );
         }
-    }
-
-    fn dashed(&mut self, x: f32, y: f32, w: f32, h: f32, hex: u32) {
-        let mut p = 0.0f32;
-        while p < w {
-            let l = (w - p).min(4.0);
-            self.fill(x + p, y, l, 1.0, hex, 1.0);
-            self.fill(x + p, y + h - 1.0, l, 1.0, hex, 1.0);
-            p += 7.0;
-        }
-        let mut p = 0.0f32;
-        while p < h {
-            let l = (h - p).min(4.0);
-            self.fill(x, y + p, 1.0, l, hex, 1.0);
-            self.fill(x + w - 1.0, y + p, 1.0, l, hex, 1.0);
-            p += 7.0;
-        }
-    }
-
-    fn header(&mut self, x: f32, y: f32, w: f32, label: &str, right: Option<&str>, pad: f32) {
-        self.fill(x, y, w, 26.0, 0x232529, 1.0);
-        self.fill(x, y, w, 1.0, 0x2a2c31, 1.0);
-        self.fill(x, y + 25.0, w, 1.0, 0x2a2c31, 1.0);
-        self.textc(x + pad, y + 13.0, 11.0, label, 0x9aa0aa);
-        if let Some(r) = right {
-            self.textr(x + w - pad, y + 13.0, 11.0, r, 0x9aa0aa);
-        }
-    }
-
-    fn slider(&mut self, x: f32, y: f32, w: f32, label: &str, val: &str, frac: f32, accent: u32) {
-        self.textc(x, y + 7.5, 12.0, label, 0xdcdfe4);
-        self.textr(x + w, y + 7.5, 12.0, val, accent);
-        self.fill(x, y + 21.0, w, 4.0, 0x2c2e34, 1.0);
-        self.fill(x, y + 21.0, w * frac.clamp(0.0, 1.0), 4.0, accent, 1.0);
-    }
-
-    fn toggle(&mut self, x: f32, y: f32, w: f32, label: &str, on: bool, a: Action, accent: u32) {
-        self.textc(x, y + 15.0, 12.0, label, 0xdcdfe4);
-        let tx = x + w - 32.0;
-        let ty = y + 7.0;
-        self.fill(tx, ty, 32.0, 16.0, if on { accent } else { 0x3a3d45 }, 1.0);
-        let kx = if on { tx + 32.0 - 2.0 - 12.0 } else { tx + 2.0 };
-        self.fill(kx, ty + 2.0, 12.0, 12.0, if on { 0x04101f } else { 0xdcdfe4 }, 1.0);
-        self.hot(x, y, w, 30.0, a);
-    }
-
-    fn button(&mut self, x: f32, y: f32, w: f32, h: f32, label: &str, bg: u32, border: Option<u32>, fg: u32, fs: f32, a: Action) {
-        match border {
-            Some(b) => {
-                self.fill(x, y, w, h, b, 1.0);
-                self.fill(x + 1.0, y + 1.0, w - 2.0, h - 2.0, bg, 1.0);
-            }
-            None => self.fill(x, y, w, h, bg, 1.0),
-        }
-        let tw = self.tw(label, fs);
-        self.textc(x + (w - tw) / 2.0, y + h / 2.0, fs, label, fg);
-        self.hot(x, y, w, h, a);
     }
 
     fn icon(&mut self, i: usize, x: f32, y: f32, col: u32) {
         let s = 20.0 / 22.0;
-        let (pts, closed, extra): (Vec<(f32, f32)>, bool, Option<((f32, f32), (f32, f32))>) = match i {
-            0 => (vec![(4.0, 18.0), (8.0, 17.0), (17.0, 8.0), (14.0, 5.0), (5.0, 14.0)], true, None),
-            1 => (
-                vec![(3.0, 15.0), (7.0, 8.0), (11.0, 12.0), (15.0, 6.0), (19.0, 9.0)],
-                false,
-                Some(((3.0, 18.0), (19.0, 18.0))),
-            ),
-            _ => (vec![(11.0, 3.0), (19.0, 18.0), (3.0, 18.0)], true, None),
-        };
+        let (pts, closed, extra): (Vec<(f32, f32)>, bool, Option<((f32, f32), (f32, f32))>) =
+            match i {
+                0 => (
+                    vec![
+                        (4.0, 18.0),
+                        (8.0, 17.0),
+                        (17.0, 8.0),
+                        (14.0, 5.0),
+                        (5.0, 14.0),
+                    ],
+                    true,
+                    None,
+                ),
+                1 => (
+                    vec![
+                        (3.0, 15.0),
+                        (7.0, 8.0),
+                        (11.0, 12.0),
+                        (15.0, 6.0),
+                        (19.0, 9.0),
+                    ],
+                    false,
+                    Some(((3.0, 18.0), (19.0, 18.0))),
+                ),
+                _ => (vec![(11.0, 3.0), (19.0, 18.0), (3.0, 18.0)], true, None),
+            };
         let n = pts.len();
         let cnt = if closed { n } else { n - 1 };
         for j in 0..cnt {
@@ -4115,9 +4920,18 @@ impl Ui {
                     }
                 }
                 .clamp(0.0, 1.0);
-                let mix = |p: usize| -> u32 { (a[p] as f32 + (b[p] as f32 - a[p] as f32) * t).round() as u32 };
+                let mix = |p: usize| -> u32 {
+                    (a[p] as f32 + (b[p] as f32 - a[p] as f32) * t).round() as u32
+                };
                 let hex = (mix(0) << 16) | (mix(1) << 8) | mix(2);
-                self.fill(x + 1.0 + cx as f32 * cs, y + 1.0 + cy as f32 * cs, cs, cs, hex, 1.0);
+                self.fill(
+                    x + 1.0 + cx as f32 * cs,
+                    y + 1.0 + cy as f32 * cs,
+                    cs,
+                    cs,
+                    hex,
+                    1.0,
+                );
             }
         }
     }
@@ -4136,10 +4950,19 @@ struct Camera {
 
 impl Camera {
     fn new() -> Self {
-        Self { target: Vec3::ZERO, yaw: 0.6, pitch: 0.35, dist: 3.0 }
+        Self {
+            target: Vec3::ZERO,
+            yaw: 0.6,
+            pitch: 0.35,
+            dist: 3.0,
+        }
     }
     fn dir(&self) -> Vec3 {
-        Vec3::new(self.pitch.cos() * self.yaw.sin(), self.pitch.sin(), self.pitch.cos() * self.yaw.cos())
+        Vec3::new(
+            self.pitch.cos() * self.yaw.sin(),
+            self.pitch.sin(),
+            self.pitch.cos() * self.yaw.cos(),
+        )
     }
     fn eye(&self) -> Vec3 {
         self.target + self.dir() * self.dist as f32
@@ -4167,7 +4990,11 @@ struct Hiz {
 fn make_depth_tex(device: &wgpu::Device, w: u32, h: u32) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
         label: Some("depth"),
-        size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        size: wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
@@ -4185,7 +5012,11 @@ fn make_hiz(device: &wgpu::Device, w: u32, h: u32) -> Hiz {
     let mips = 32 - hw.max(hh).leading_zeros();
     let tex = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("hiz"),
-        size: wgpu::Extent3d { width: hw, height: hh, depth_or_array_layers: 1 },
+        size: wgpu::Extent3d {
+            width: hw,
+            height: hh,
+            depth_or_array_layers: 1,
+        },
         mip_level_count: mips,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
@@ -4202,7 +5033,13 @@ fn make_hiz(device: &wgpu::Device, w: u32, h: u32) -> Hiz {
             ..Default::default()
         }));
     }
-    Hiz { all, mip_views, w: hw, h: hh, mips }
+    Hiz {
+        all,
+        mip_views,
+        w: hw,
+        h: hh,
+        mips,
+    }
 }
 
 fn pick_present(modes: &[wgpu::PresentMode], vsync: bool) -> wgpu::PresentMode {
@@ -4369,6 +5206,16 @@ struct State {
     buttons: Vec<Button>,
     mouse: (f32, f32),
     vrect: (f32, f32, f32, f32),
+    bl: bl_ui::Layout,
+    open_menu: Option<u32>,
+    props_tab: u32,
+    props_scroll: f32,
+    collapsed: u64,
+    drag: Option<(bl_ui::Param, f32)>,
+    scrubbing: bool,
+    ruler: (f32, f32),
+    frame: i32,
+    play: Option<(Instant, i32)>,
     alpha_rot: bool,
     last_autosave: Instant,
     sculpt_dirty: bool,
@@ -4405,11 +5252,17 @@ impl State {
             .expect("no GPU adapter");
         let info = adapter.get_info();
         let gpu_name = format!("{} · {:?}", info.name, info.backend);
-        let wire_supported = adapter.features().contains(wgpu::Features::POLYGON_MODE_LINE);
+        let wire_supported = adapter
+            .features()
+            .contains(wgpu::Features::POLYGON_MODE_LINE);
         let features = pick_features(adapter.features());
         let multi_draw = features.contains(wgpu::Features::MULTI_DRAW_INDIRECT);
         let has_timestamps = features.contains(wgpu::Features::TIMESTAMP_QUERY);
-        let gpu_name = if multi_draw { format!("{gpu_name} · MDI") } else { gpu_name };
+        let gpu_name = if multi_draw {
+            format!("{gpu_name} · MDI")
+        } else {
+            gpu_name
+        };
         let (device, queue) = adapter
             .request_device(
                 &wgpu::DeviceDescriptor {
@@ -4424,7 +5277,12 @@ impl State {
             .expect("device");
 
         let caps = surface.get_capabilities(&adapter);
-        let format = caps.formats.iter().copied().find(|f| f.is_srgb()).unwrap_or(caps.formats[0]);
+        let format = caps
+            .formats
+            .iter()
+            .copied()
+            .find(|f| f.is_srgb())
+            .unwrap_or(caps.formats[0]);
         let present_modes = caps.present_modes.clone();
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
@@ -4452,11 +5310,13 @@ impl State {
             has_dynamic_offset: false,
             min_binding_size: None,
         };
-        let ent = |binding: u32, vis: wgpu::ShaderStages, ty: wgpu::BindingType| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: vis,
-            ty,
-            count: None,
+        let ent = |binding: u32, vis: wgpu::ShaderStages, ty: wgpu::BindingType| {
+            wgpu::BindGroupLayoutEntry {
+                binding,
+                visibility: vis,
+                ty,
+                count: None,
+            }
         };
         let vf = wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT;
         let vs = wgpu::ShaderStages::VERTEX;
@@ -4594,21 +5454,22 @@ impl State {
         });
 
         // ---- compute pipelines ----
-        let mk_compute = |label: &str, bgl: &wgpu::BindGroupLayout, sm: &wgpu::ShaderModule, entry: &str| {
-            let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some(label),
-                bind_group_layouts: &[bgl],
-                push_constant_ranges: &[],
-            });
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(label),
-                layout: Some(&pl),
-                module: sm,
-                entry_point: entry,
-                compilation_options: Default::default(),
-                cache: None,
-            })
-        };
+        let mk_compute =
+            |label: &str, bgl: &wgpu::BindGroupLayout, sm: &wgpu::ShaderModule, entry: &str| {
+                let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some(label),
+                    bind_group_layouts: &[bgl],
+                    push_constant_ranges: &[],
+                });
+                device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                    label: Some(label),
+                    layout: Some(&pl),
+                    module: sm,
+                    entry_point: entry,
+                    compilation_options: Default::default(),
+                    cache: None,
+                })
+            };
         let cs_reset = mk_compute("reset", &bgl_cull, &cull_sm, "reset");
         let cs_cull = mk_compute("cull", &bgl_cull, &cull_sm, "cull");
         let cs_qreset = mk_compute("qreset", &bgl_cull, &cull_sm, "qreset");
@@ -4650,7 +5511,11 @@ impl State {
                 primitive: wgpu::PrimitiveState {
                     topology: wgpu::PrimitiveTopology::TriangleList,
                     cull_mode: cull,
-                    polygon_mode: if wire { wgpu::PolygonMode::Line } else { wgpu::PolygonMode::Fill },
+                    polygon_mode: if wire {
+                        wgpu::PolygonMode::Line
+                    } else {
+                        wgpu::PolygonMode::Fill
+                    },
                     ..Default::default()
                 },
                 depth_stencil: Some(wgpu::DepthStencilState {
@@ -4758,7 +5623,9 @@ impl State {
         let q_ctl = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("qctl"),
             size: 32,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST,
+            usage: wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::COPY_SRC
+                | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let q_disp = device.create_buffer(&wgpu::BufferDescriptor {
@@ -4808,11 +5675,13 @@ impl State {
         });
         let mut index_bufs = Vec::new();
         for l in 0..=IDX_MAX {
-            index_bufs.push(device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("indices"),
-                contents: bytemuck::cast_slice(&build_indices(1u32 << l)),
-                usage: wgpu::BufferUsages::INDEX,
-            }));
+            index_bufs.push(
+                device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("indices"),
+                    contents: bytemuck::cast_slice(&build_indices(1u32 << l)),
+                    usage: wgpu::BufferUsages::INDEX,
+                }),
+            );
         }
         let overlay_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("overlay"),
@@ -4823,7 +5692,10 @@ impl State {
 
         let mesh = upload_mesh(&device, &first).expect("initial mesh upload");
         let alpha_view = {
-            let da: Vec<u8> = default_alpha().iter().map(|v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8).collect();
+            let da: Vec<u8> = default_alpha()
+                .iter()
+                .map(|v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8)
+                .collect();
             make_alpha_tex(&device, &queue, &da, ALPHA_RES, ALPHA_RES)
         };
         let page = vec![NO_TILE; mesh.patch_count as usize];
@@ -4841,7 +5713,11 @@ impl State {
             mapped_at_creation: false,
         });
         let now = Instant::now();
-        let gpu_timer = if has_timestamps { Some(gpu_timer::GpuTimer::new(&device, &queue)) } else { None };
+        let gpu_timer = if has_timestamps {
+            Some(gpu_timer::GpuTimer::new(&device, &queue))
+        } else {
+            None
+        };
         let mut s = Self {
             window,
             surface,
@@ -4961,7 +5837,22 @@ impl State {
             prev_near: NEAR,
             have_prev: false,
             buttons: vec![],
-            vrect: (0.0, 0.0, size.width.max(1) as f32, size.height.max(1) as f32),
+            vrect: (
+                0.0,
+                0.0,
+                size.width.max(1) as f32,
+                size.height.max(1) as f32,
+            ),
+            bl: bl_ui::Layout::new(size.width.max(1) as f32, size.height.max(1) as f32),
+            open_menu: None,
+            props_tab: bl_ui::TAB_RENDER,
+            props_scroll: 0.0,
+            collapsed: 0,
+            drag: None,
+            scrubbing: false,
+            ruler: (0.0, 1.0),
+            frame: bl_ui::FRAME_START,
+            play: None,
             alpha_rot: true,
             last_autosave: now,
             sculpt_dirty: false,
@@ -4987,9 +5878,16 @@ impl State {
     /// Node work queue culling: seed, then one `next_round` + indirect `expand` per depth round, then `drain` (docs/DECISIONS.md).
     /// `cull_bg` binds (in = nodes[0], out = nodes[1]), `cull_bg_b` the swapped pair; seed writes nodes[0].
     fn record_hiz(&self, enc: &mut wgpu::CommandEncoder) {
-        let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("hiz"), timestamp_writes: None });
+        let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: Some("hiz"),
+            timestamp_writes: None,
+        });
         for (k, (bg, dw, dh)) in self.hiz_bgs.iter().enumerate() {
-            pass.set_pipeline(if k == 0 { &self.cs_hiz_depth } else { &self.cs_hiz_mip });
+            pass.set_pipeline(if k == 0 {
+                &self.cs_hiz_depth
+            } else {
+                &self.cs_hiz_mip
+            });
             pass.set_bind_group(0, bg, &[]);
             pass.dispatch_workgroups((*dw + 7) / 8, (*dh + 7) / 8, 1);
         }
@@ -5000,7 +5898,10 @@ impl State {
         let b = self.cull_bg_b.as_ref().unwrap();
         let rounds = queue_rounds(self.lmax);
         {
-            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("cull_seed"), timestamp_writes: self.gpu_timer.as_ref().and_then(|t| t.cull_first()) });
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("cull_seed"),
+                timestamp_writes: self.gpu_timer.as_ref().and_then(|t| t.cull_first()),
+            });
             pass.set_bind_group(0, a, &[]);
             pass.set_pipeline(&self.cs_reset);
             pass.dispatch_workgroups(1, 1, 1);
@@ -5008,19 +5909,36 @@ impl State {
             pass.dispatch_workgroups(1, 1, 1);
             pass.set_bind_group(0, b, &[]);
             pass.set_pipeline(&self.cs_seed);
-            { let g = (pc + 63) / 64; pass.dispatch_workgroups(g.min(32768), (g + 32767) / 32768, 1); }
+            {
+                let g = (pc + 63) / 64;
+                pass.dispatch_workgroups(g.min(32768), (g + 32767) / 32768, 1);
+            }
         }
         for k in 0..=rounds {
             {
-                let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("cull_next"), timestamp_writes: None });
+                let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                    label: Some("cull_next"),
+                    timestamp_writes: None,
+                });
                 pass.set_bind_group(0, a, &[]);
                 pass.set_pipeline(&self.cs_next);
                 pass.dispatch_workgroups(1, 1, 1);
             }
             enc.copy_buffer_to_buffer(&self.q_ctl, 8, &self.q_disp, 0, 12);
-            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("cull_expand"), timestamp_writes: if k == rounds { self.gpu_timer.as_ref().and_then(|t| t.cull_last()) } else { None } });
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("cull_expand"),
+                timestamp_writes: if k == rounds {
+                    self.gpu_timer.as_ref().and_then(|t| t.cull_last())
+                } else {
+                    None
+                },
+            });
             pass.set_bind_group(0, if k % 2 == 0 { a } else { b }, &[]);
-            pass.set_pipeline(if k == rounds { &self.cs_drain } else { &self.cs_expand });
+            pass.set_pipeline(if k == rounds {
+                &self.cs_drain
+            } else {
+                &self.cs_expand
+            });
             pass.dispatch_workgroups_indirect(&self.q_disp, 0);
         }
     }
@@ -5040,15 +5958,24 @@ impl State {
             self.q_nodes = [mk(&self.device, 64), mk(&self.device, 64)];
             return;
         }
-        let lim = (self.device.limits().max_storage_buffer_binding_size as u64 / 16).min(1 << 24) as u32;
+        let lim =
+            (self.device.limits().max_storage_buffer_binding_size as u64 / 16).min(1 << 24) as u32;
         let cap = node_queue_capacity(self.mesh.patch_count, QUEUE_ROUNDS_MAX).min(lim) & !3;
         self.q_cap = cap;
-        self.q_nodes = [mk(&self.device, cap as u64 * 16), mk(&self.device, cap as u64 * 16)];
+        self.q_nodes = [
+            mk(&self.device, cap as u64 * 16),
+            mk(&self.device, cap as u64 * 16),
+        ];
     }
 
     fn rebuild_bgs(&mut self) {
         self.resize_queue();
-        let (l2, hr) = alloc_phase2(&self.device, self.mesh.patch_count, self.mesh.list_cap, self.phase2);
+        let (l2, hr) = alloc_phase2(
+            &self.device,
+            self.mesh.patch_count,
+            self.mesh.list_cap,
+            self.phase2,
+        );
         self.mesh.lists2 = l2;
         self.mesh.hz_rej = hr;
         let m = &self.mesh;
@@ -5056,104 +5983,308 @@ impl State {
             label: Some("render_bg"),
             layout: &self.bgl_render,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: self.uniform_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: m.verts.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 2, resource: m.quads.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 3, resource: m.disp.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 4, resource: m.lists.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 5, resource: m.ptable.as_entire_binding() },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.uniform_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: m.verts.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: m.quads.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: m.disp.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: m.lists.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: m.ptable.as_entire_binding(),
+                },
             ],
         }));
         self.cull_bg = Some(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("cull_bg"),
             layout: &self.bgl_cull,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: self.uniform_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: m.verts.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 2, resource: m.quads.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 3, resource: m.pbs.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 4, resource: m.dmax.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 5, resource: m.lists.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 6, resource: self.args_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::TextureView(&self.hiz.all) },
-                wgpu::BindGroupEntry { binding: 8, resource: m.cbs.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 9, resource: self.q_nodes[0].as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 10, resource: self.q_nodes[1].as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 11, resource: self.q_ctl.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 12, resource: m.hz_rej.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 13, resource: m.lists2.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 14, resource: self.args2_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 15, resource: m.caps.as_entire_binding() },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.uniform_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: m.verts.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: m.quads.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: m.pbs.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: m.dmax.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: m.lists.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: self.args_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: wgpu::BindingResource::TextureView(&self.hiz.all),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: m.cbs.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 9,
+                    resource: self.q_nodes[0].as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 10,
+                    resource: self.q_nodes[1].as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 11,
+                    resource: self.q_ctl.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 12,
+                    resource: m.hz_rej.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 13,
+                    resource: m.lists2.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 14,
+                    resource: self.args2_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 15,
+                    resource: m.caps.as_entire_binding(),
+                },
             ],
         }));
         self.cull_bg_b = Some(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("cull_bg_b"),
             layout: &self.bgl_cull,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: self.uniform_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: m.verts.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 2, resource: m.quads.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 3, resource: m.pbs.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 4, resource: m.dmax.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 5, resource: m.lists.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 6, resource: self.args_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::TextureView(&self.hiz.all) },
-                wgpu::BindGroupEntry { binding: 8, resource: m.cbs.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 9, resource: self.q_nodes[1].as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 10, resource: self.q_nodes[0].as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 11, resource: self.q_ctl.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 12, resource: m.hz_rej.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 13, resource: m.lists2.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 14, resource: self.args2_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 15, resource: m.caps.as_entire_binding() },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.uniform_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: m.verts.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: m.quads.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: m.pbs.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: m.dmax.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: m.lists.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: self.args_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: wgpu::BindingResource::TextureView(&self.hiz.all),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: m.cbs.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 9,
+                    resource: self.q_nodes[1].as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 10,
+                    resource: self.q_nodes[0].as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 11,
+                    resource: self.q_ctl.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 12,
+                    resource: m.hz_rej.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 13,
+                    resource: m.lists2.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 14,
+                    resource: self.args2_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 15,
+                    resource: m.caps.as_entire_binding(),
+                },
             ],
         }));
         self.cull_bg2 = Some(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("cull_bg2"),
             layout: &self.bgl_cull,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: self.uniform_buf2.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: m.verts.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 2, resource: m.quads.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 3, resource: m.pbs.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 4, resource: m.dmax.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 5, resource: m.lists.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 6, resource: self.args_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::TextureView(&self.hiz.all) },
-                wgpu::BindGroupEntry { binding: 8, resource: m.cbs.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 9, resource: self.q_nodes[0].as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 10, resource: self.q_nodes[1].as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 11, resource: self.q_ctl.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 12, resource: m.hz_rej.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 13, resource: m.lists2.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 14, resource: self.args2_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 15, resource: m.caps.as_entire_binding() },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.uniform_buf2.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: m.verts.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: m.quads.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: m.pbs.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: m.dmax.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: m.lists.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: self.args_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: wgpu::BindingResource::TextureView(&self.hiz.all),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: m.cbs.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 9,
+                    resource: self.q_nodes[0].as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 10,
+                    resource: self.q_nodes[1].as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 11,
+                    resource: self.q_ctl.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 12,
+                    resource: m.hz_rej.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 13,
+                    resource: m.lists2.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 14,
+                    resource: self.args2_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 15,
+                    resource: m.caps.as_entire_binding(),
+                },
             ],
         }));
         self.render_bg2 = Some(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("render_bg2"),
             layout: &self.bgl_render,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: self.uniform_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: m.verts.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 2, resource: m.quads.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 3, resource: m.disp.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 4, resource: m.lists2.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 5, resource: m.ptable.as_entire_binding() },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.uniform_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: m.verts.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: m.quads.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: m.disp.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: m.lists2.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: m.ptable.as_entire_binding(),
+                },
             ],
         }));
         self.brush_bg = Some(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("brush_bg"),
             layout: &self.bgl_brush,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: self.brush_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: m.verts.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 2, resource: m.quads.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 3, resource: m.disp.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 4, resource: m.dmax.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 5, resource: m.plist.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&self.alpha_view) },
-                wgpu::BindGroupEntry { binding: 7, resource: m.ptable.as_entire_binding() },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.brush_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: m.verts.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: m.quads.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: m.disp.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: m.dmax.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: m.plist.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: wgpu::BindingResource::TextureView(&self.alpha_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: m.ptable.as_entire_binding(),
+                },
             ],
         }));
 
@@ -5167,7 +6298,10 @@ impl State {
                     label: Some("hiz_bg0"),
                     layout: &self.bgl_hiz_depth,
                     entries: &[
-                        wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(depth_view) },
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: wgpu::BindingResource::TextureView(depth_view),
+                        },
                         wgpu::BindGroupEntry {
                             binding: 1,
                             resource: wgpu::BindingResource::TextureView(&self.hiz.mip_views[0]),
@@ -5181,7 +6315,9 @@ impl State {
                     entries: &[
                         wgpu::BindGroupEntry {
                             binding: 2,
-                            resource: wgpu::BindingResource::TextureView(&self.hiz.mip_views[k - 1]),
+                            resource: wgpu::BindingResource::TextureView(
+                                &self.hiz.mip_views[k - 1],
+                            ),
                         },
                         wgpu::BindGroupEntry {
                             binding: 1,
@@ -5239,7 +6375,8 @@ impl State {
         let ppp = ((1_500_000_000u64 / per_patch_bytes).max(1) as usize).min(pc);
         let parts = (pc + ppp - 1) / ppp;
         let title_idle = "infinimesh  |  GPU-driven subdivision viewport";
-        self.window.set_title(&format!("infinimesh  |  EXPORTING {} QUADS ...", total_nq));
+        self.window
+            .set_title(&format!("infinimesh  |  EXPORTING {} QUADS ...", total_nq));
 
         let d = self.mesh.disp_res as usize;
         let s = d + 1;
@@ -5277,7 +6414,10 @@ impl State {
             stride,
             noise: self.noise,
         };
-        let nth = std::thread::available_parallelism().map(|v| v.get()).unwrap_or(4).max(1);
+        let nth = std::thread::available_parallelism()
+            .map(|v| v.get())
+            .unwrap_or(4)
+            .max(1);
 
         for part in 0..parts {
             let part_p0 = part * ppp;
@@ -5300,7 +6440,11 @@ impl State {
             let mut bounds = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
             std::thread::scope(|sc| {
                 let mut hs = Vec::new();
-                for (ci, (pch, nch)) in pos.chunks_mut(per * vpp * 3).zip(nrm.chunks_mut(per * vpp * 3)).enumerate() {
+                for (ci, (pch, nch)) in pos
+                    .chunks_mut(per * vpp * 3)
+                    .zip(nrm.chunks_mut(per * vpp * 3))
+                    .enumerate()
+                {
                     let ctx = &ctx;
                     hs.push(sc.spawn(move || {
                         let mut mn = Vec3::splat(f32::MAX);
@@ -5311,7 +6455,8 @@ impl State {
                             let pid = first + lp;
                             for j in 0..=g {
                                 for i in 0..=g {
-                                    let (p, nn) = ctx.vertex(pid, i as f32 / g as f32, j as f32 / g as f32);
+                                    let (p, nn) =
+                                        ctx.vertex(pid, i as f32 / g as f32, j as f32 / g as f32);
                                     let o = (lp * vpp + j * (g + 1) + i) * 3;
                                     pch[o] = p.x;
                                     pch[o + 1] = p.y;
@@ -5423,7 +6568,10 @@ impl State {
         let ppp = ((1_500_000_000u64 / per_patch_bytes).max(1) as usize).min(pc);
         let parts = (pc + ppp - 1) / ppp;
         let title_idle = "infinimesh  |  GPU-driven subdivision viewport";
-        self.window.set_title(&format!("infinimesh  |  EXPORTING FBX {} QUADS ...", total_nq));
+        self.window.set_title(&format!(
+            "infinimesh  |  EXPORTING FBX {} QUADS ...",
+            total_nq
+        ));
 
         let d = self.mesh.disp_res as usize;
         let s = d + 1;
@@ -5461,7 +6609,10 @@ impl State {
             stride,
             noise: self.noise,
         };
-        let nth = std::thread::available_parallelism().map(|v| v.get()).unwrap_or(4).max(1);
+        let nth = std::thread::available_parallelism()
+            .map(|v| v.get())
+            .unwrap_or(4)
+            .max(1);
 
         for part in 0..parts {
             let part_p0 = part * ppp;
@@ -5483,7 +6634,11 @@ impl State {
             let per = ((np_part + nth - 1) / nth).max(1);
             std::thread::scope(|sc| {
                 let mut hs = Vec::new();
-                for (ci, (pch, nch)) in pos.chunks_mut(per * vpp * 3).zip(nrm.chunks_mut(per * vpp * 3)).enumerate() {
+                for (ci, (pch, nch)) in pos
+                    .chunks_mut(per * vpp * 3)
+                    .zip(nrm.chunks_mut(per * vpp * 3))
+                    .enumerate()
+                {
                     let ctx = &ctx;
                     hs.push(sc.spawn(move || {
                         let first = part_p0 + ci * per;
@@ -5492,7 +6647,8 @@ impl State {
                             let pid = first + lp;
                             for j in 0..=g {
                                 for i in 0..=g {
-                                    let (p, nn) = ctx.vertex(pid, i as f32 / g as f32, j as f32 / g as f32);
+                                    let (p, nn) =
+                                        ctx.vertex(pid, i as f32 / g as f32, j as f32 / g as f32);
                                     let o = (lp * vpp + j * (g + 1) + i) * 3;
                                     pch[o] = p.x;
                                     pch[o + 1] = p.y;
@@ -5522,8 +6678,16 @@ impl State {
                 ch: vec![
                     FNode::new("Version", vec![FP::I(101)], vec![]),
                     FNode::new("Name", vec![FP::S(String::new())], vec![]),
-                    FNode::new("MappingInformationType", vec![FP::S("ByVertice".to_string())], vec![]),
-                    FNode::new("ReferenceInformationType", vec![FP::S("Direct".to_string())], vec![]),
+                    FNode::new(
+                        "MappingInformationType",
+                        vec![FP::S("ByVertice".to_string())],
+                        vec![],
+                    ),
+                    FNode::new(
+                        "ReferenceInformationType",
+                        vec![FP::S("Direct".to_string())],
+                        vec![],
+                    ),
                 ],
                 extra: norm_sz,
             };
@@ -5536,7 +6700,11 @@ impl State {
                         "LayerElement",
                         vec![],
                         vec![
-                            FNode::new("Type", vec![FP::S("LayerElementNormal".to_string())], vec![]),
+                            FNode::new(
+                                "Type",
+                                vec![FP::S("LayerElementNormal".to_string())],
+                                vec![],
+                            ),
                             FNode::new("TypedIndex", vec![FP::I(0)], vec![]),
                         ],
                     ),
@@ -5544,20 +6712,33 @@ impl State {
             );
             let geom = FNode {
                 name: "Geometry",
-                props: vec![FP::L(gid), FP::S("Geo\u{0}\u{1}Geometry".to_string()), FP::S("Mesh".to_string())],
+                props: vec![
+                    FP::L(gid),
+                    FP::S("Geo\u{0}\u{1}Geometry".to_string()),
+                    FP::S("Mesh".to_string()),
+                ],
                 ch: vec![],
                 extra: vert_sz + idx_sz + gver.size() + ne.size() + layer.size(),
             };
             let model = FNode::new(
                 "Model",
-                vec![FP::L(mid), FP::S("Mesh\u{0}\u{1}Model".to_string()), FP::S("Mesh".to_string())],
+                vec![
+                    FP::L(mid),
+                    FP::S("Mesh\u{0}\u{1}Model".to_string()),
+                    FP::S("Mesh".to_string()),
+                ],
                 vec![
                     FNode::new("Version", vec![FP::I(232)], vec![]),
                     FNode::new("Culling", vec![FP::S("CullingOff".to_string())], vec![]),
                 ],
             );
             let msize = model.size();
-            let objects = FNode { name: "Objects", props: vec![], ch: vec![model], extra: geom.size() };
+            let objects = FNode {
+                name: "Objects",
+                props: vec![],
+                ch: vec![model],
+                extra: geom.size(),
+            };
             let hdr = FNode::new(
                 "FBXHeaderExtension",
                 vec![],
@@ -5579,8 +6760,16 @@ impl State {
                 "Connections",
                 vec![],
                 vec![
-                    FNode::new("C", vec![FP::S("OO".to_string()), FP::L(mid), FP::L(0)], vec![]),
-                    FNode::new("C", vec![FP::S("OO".to_string()), FP::L(gid), FP::L(mid)], vec![]),
+                    FNode::new(
+                        "C",
+                        vec![FP::S("OO".to_string()), FP::L(mid), FP::L(0)],
+                        vec![],
+                    ),
+                    FNode::new(
+                        "C",
+                        vec![FP::S("OO".to_string()), FP::L(gid), FP::L(mid)],
+                        vec![],
+                    ),
                 ],
             );
             if nvu * 24 >= u32::MAX as u64 || nqu * 16 >= u32::MAX as u64 {
@@ -5602,7 +6791,10 @@ impl State {
                     return;
                 }
             };
-            let mut o = FbxOut { w: std::io::BufWriter::with_capacity(1 << 20, file), pos: 0 };
+            let mut o = FbxOut {
+                w: std::io::BufWriter::with_capacity(1 << 20, file),
+                pos: 0,
+            };
             let res: std::io::Result<()> = (|| {
                 let mut b: Vec<u8> = Vec::new();
                 o.put(b"Kaydara FBX Binary  \x00\x1a\x00")?;
@@ -5635,7 +6827,14 @@ impl State {
                 }
 
                 b.clear();
-                fbx_arr_head(o.pos, "PolygonVertexIndex", b'i', (nq * 4) as u32, nqu * 16, &mut b);
+                fbx_arr_head(
+                    o.pos,
+                    "PolygonVertexIndex",
+                    b'i',
+                    (nq * 4) as u32,
+                    nqu * 16,
+                    &mut b,
+                );
                 o.put(&b)?;
                 for lp in 0..np_part {
                     pb.clear();
@@ -5695,7 +6894,10 @@ impl State {
                 o.put(&b)?;
 
                 o.put(&[0u8; 25])?;
-                o.put(&[0xfa, 0xbc, 0xab, 0x09, 0xd0, 0xc8, 0xd4, 0x66, 0xb1, 0x76, 0xfb, 0x83, 0x1c, 0xf7, 0x26, 0x7e])?;
+                o.put(&[
+                    0xfa, 0xbc, 0xab, 0x09, 0xd0, 0xc8, 0xd4, 0x66, 0xb1, 0x76, 0xfb, 0x83, 0x1c,
+                    0xf7, 0x26, 0x7e,
+                ])?;
                 let mut pad = ((o.pos + 15) & !15) - o.pos;
                 if pad == 0 {
                     pad = 16;
@@ -5704,7 +6906,10 @@ impl State {
                 o.put(&0u32.to_le_bytes())?;
                 o.put(&7500u32.to_le_bytes())?;
                 o.put(&[0u8; 120])?;
-                o.put(&[0xf8, 0x5a, 0x8c, 0x6a, 0xde, 0xf5, 0xd9, 0x7e, 0xec, 0xe9, 0x0c, 0xe3, 0x75, 0x8f, 0x29, 0x0b])?;
+                o.put(&[
+                    0xf8, 0x5a, 0x8c, 0x6a, 0xde, 0xf5, 0xd9, 0x7e, 0xec, 0xe9, 0x0c, 0xe3, 0x75,
+                    0x8f, 0x29, 0x0b,
+                ])?;
                 o.w.flush()
             })();
             match res {
@@ -5732,7 +6937,11 @@ impl State {
         );
         let tmp = "autosave.mpz.tmp";
         match std::fs::write(tmp, &out).and_then(|_| std::fs::rename(tmp, "autosave.mpz")) {
-            Ok(()) => eprintln!("autosaved autosave.mpz ({} bytes, {} tiles)", out.len(), self.next_tile),
+            Ok(()) => eprintln!(
+                "autosaved autosave.mpz ({} bytes, {} tiles)",
+                out.len(),
+                self.next_tile
+            ),
             Err(e) => eprintln!("autosave failed: {}", e),
         }
         self.sculpt_dirty = false;
@@ -5747,7 +6956,9 @@ impl State {
             }
         };
         let rd = |o: usize| -> Option<u32> {
-            bytes.get(o..o + 4).map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+            bytes
+                .get(o..o + 4)
+                .map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
         };
         if bytes.len() < 16 || &bytes[0..4] != b"MPS1" {
             eprintln!("sculpt load failed: bad file");
@@ -5757,7 +6968,11 @@ impl State {
         let tw = tile_bytes(self.mesh.disp_res) as usize;
         let page_end = 16 + pc as usize * 4;
         let data_end = page_end + n as usize * tw;
-        if pc != self.mesh.patch_count || res != self.mesh.disp_res || n > self.mesh.max_tiles || bytes.len() != data_end {
+        if pc != self.mesh.patch_count
+            || res != self.mesh.disp_res
+            || n > self.mesh.max_tiles
+            || bytes.len() != data_end
+        {
             eprintln!("sculpt load failed: file does not match current mesh");
             return;
         }
@@ -5767,11 +6982,23 @@ impl State {
             page.push(if t != NO_TILE && t >= n { NO_TILE } else { t });
         }
         let tm = tile_max_f16(&bytes[page_end..data_end], tw, n as usize);
-        let dm: Vec<u32> = page.iter().map(|&t| if t == NO_TILE { 0 } else { tm[t as usize].to_bits() }).collect();
-        self.queue.write_buffer(&self.mesh.ptable, 0, bytemuck::cast_slice(&page));
-        self.queue.write_buffer(&self.mesh.dmax, 0, bytemuck::cast_slice(&dm));
+        let dm: Vec<u32> = page
+            .iter()
+            .map(|&t| {
+                if t == NO_TILE {
+                    0
+                } else {
+                    tm[t as usize].to_bits()
+                }
+            })
+            .collect();
+        self.queue
+            .write_buffer(&self.mesh.ptable, 0, bytemuck::cast_slice(&page));
+        self.queue
+            .write_buffer(&self.mesh.dmax, 0, bytemuck::cast_slice(&dm));
         if n > 0 {
-            self.queue.write_buffer(&self.mesh.disp, 0, &bytes[page_end..data_end]);
+            self.queue
+                .write_buffer(&self.mesh.disp, 0, &bytes[page_end..data_end]);
         }
         self.page = page;
         self.next_tile = n;
@@ -5795,15 +7022,18 @@ impl State {
             vdata.push([p.x, p.y, p.z, 0.0]);
             vdata.push([n.x, n.y, n.z, 0.0]);
         }
-        self.queue.write_buffer(&self.mesh.verts, 0, bytemuck::cast_slice(&vdata));
+        self.queue
+            .write_buffer(&self.mesh.verts, 0, bytemuck::cast_slice(&vdata));
         let (pbg, pbc) = build_bounds(MeshRef {
             pos: &self.mesh.cpu_pos,
             nrm: &self.mesh.cpu_nrm,
             quads: &self.mesh.cpu_quads,
         });
-        self.queue.write_buffer(&self.mesh.pbs, 0, bytemuck::cast_slice(&pbg));
+        self.queue
+            .write_buffer(&self.mesh.pbs, 0, bytemuck::cast_slice(&pbg));
         let cd = make_cdata(&pbc);
-        self.queue.write_buffer(&self.mesh.cbs, 0, bytemuck::cast_slice(&cd));
+        self.queue
+            .write_buffer(&self.mesh.cbs, 0, bytemuck::cast_slice(&cd));
         self.mesh.cpu_pb = pbc;
     }
     fn rebase(&mut self, shift: Vec3) {
@@ -5819,15 +7049,18 @@ impl State {
             vdata.push([p.x, p.y, p.z, 0.0]);
             vdata.push([n.x, n.y, n.z, 0.0]);
         }
-        self.queue.write_buffer(&self.mesh.verts, 0, bytemuck::cast_slice(&vdata));
+        self.queue
+            .write_buffer(&self.mesh.verts, 0, bytemuck::cast_slice(&vdata));
         let (pbg, pbc) = build_bounds(MeshRef {
             pos: &self.mesh.cpu_pos,
             nrm: &self.mesh.cpu_nrm,
             quads: &self.mesh.cpu_quads,
         });
-        self.queue.write_buffer(&self.mesh.pbs, 0, bytemuck::cast_slice(&pbg));
+        self.queue
+            .write_buffer(&self.mesh.pbs, 0, bytemuck::cast_slice(&pbg));
         let cd = make_cdata(&pbc);
-        self.queue.write_buffer(&self.mesh.cbs, 0, bytemuck::cast_slice(&cd));
+        self.queue
+            .write_buffer(&self.mesh.cbs, 0, bytemuck::cast_slice(&cd));
         self.mesh.cpu_pb = pbc;
         self.mesh.grid = PatchGrid::build(&self.mesh.cpu_pb);
         self.rebased += shift;
@@ -5913,11 +7146,20 @@ impl State {
             }
         };
         let pc = r.mesh.quads.len() as u32;
-        let name = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "MPZ".to_string());
+        let name = path
+            .file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "MPZ".to_string());
         let dm: Vec<u32> = r
             .page
             .iter()
-            .map(|&t| if t == NO_TILE { 0 } else { r.tile_max[t as usize].to_bits() })
+            .map(|&t| {
+                if t == NO_TILE {
+                    0
+                } else {
+                    r.tile_max[t as usize].to_bits()
+                }
+            })
             .collect();
         self.set_mesh(r.mesh, name);
         if self.mesh.patch_count != pc {
@@ -5927,8 +7169,10 @@ impl State {
             eprintln!("mpz load failed: detail does not fit this GPU budget");
             return;
         }
-        self.queue.write_buffer(&self.mesh.ptable, 0, bytemuck::cast_slice(&r.page));
-        self.queue.write_buffer(&self.mesh.dmax, 0, bytemuck::cast_slice(&dm));
+        self.queue
+            .write_buffer(&self.mesh.ptable, 0, bytemuck::cast_slice(&r.page));
+        self.queue
+            .write_buffer(&self.mesh.dmax, 0, bytemuck::cast_slice(&dm));
         if r.n > 0 {
             self.queue.write_buffer(&self.mesh.disp, 0, &r.disp);
         }
@@ -6000,14 +7244,26 @@ impl State {
             wgpu::ImageCopyTexture {
                 texture: &self.depth_tex,
                 mip_level: 0,
-                origin: wgpu::Origin3d { x: px as u32, y: py as u32, z: 0 },
+                origin: wgpu::Origin3d {
+                    x: px as u32,
+                    y: py as u32,
+                    z: 0,
+                },
                 aspect: wgpu::TextureAspect::DepthOnly,
             },
             wgpu::ImageCopyBuffer {
                 buffer: &buf,
-                layout: wgpu::ImageDataLayout { offset: 0, bytes_per_row: Some(256), rows_per_image: Some(1) },
+                layout: wgpu::ImageDataLayout {
+                    offset: 0,
+                    bytes_per_row: Some(256),
+                    rows_per_image: Some(1),
+                },
             },
-            wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+            wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
         );
         self.queue.submit(Some(enc.finish()));
         buf.slice(..).map_async(wgpu::MapMode::Read, |_| {});
@@ -6070,7 +7326,8 @@ impl State {
         self.queue.submit(Some(enc.finish()));
         let mut page = std::mem::take(&mut self.page);
         page.resize(g.patch_count as usize, NO_TILE);
-        self.queue.write_buffer(&g.ptable, 0, bytemuck::cast_slice(&page));
+        self.queue
+            .write_buffer(&g.ptable, 0, bytemuck::cast_slice(&page));
         self.page = page;
         self.mesh = g;
         self.sage_caps_st.reset();
@@ -6082,7 +7339,10 @@ impl State {
         self.rebuild_bgs();
     }
     fn load_path(&mut self, path: &Path) {
-        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let ext = path
+            .extension()
+            .map(|e| e.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
         if ext == "mpz" {
             self.load_mpz(path);
             return;
@@ -6114,7 +7374,10 @@ impl State {
                 if self.base_obj {
                     self.add_object(m);
                 } else {
-                    let name = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "MESH".to_string());
+                    let name = path
+                        .file_name()
+                        .map(|s| s.to_string_lossy().to_string())
+                        .unwrap_or_else(|| "MESH".to_string());
                     self.set_mesh(m, name);
                 }
             }
@@ -6137,7 +7400,54 @@ impl State {
     }
 
     fn apply(&mut self, a: Action) {
+        if !matches!(a, Action::OpenMenu(_)) {
+            self.open_menu = None;
+        }
         match a {
+            Action::OpenMenu(id) => {
+                self.open_menu = if self.open_menu == Some(id) {
+                    None
+                } else {
+                    Some(id)
+                }
+            }
+            Action::CloseMenu | Action::Noop | Action::Drag(_) | Action::Scrub => {}
+            Action::SetPropsTab(t) => {
+                self.props_tab = t;
+                self.props_scroll = 0.0;
+            }
+            Action::SetMode(m) => {
+                self.sculpt = m == 1;
+                self.deform = m == 2;
+                if m == 1 {
+                    self.props_tab = bl_ui::TAB_TOOL;
+                    self.props_scroll = 0.0;
+                }
+            }
+            Action::TogglePanel(id) => self.collapsed ^= 1u64 << (id & 63),
+            Action::Nudge(p, d) => {
+                let v = bl_ui::nudge_value(p, self.param_get(p), d, MAX_LEVEL as f32);
+                self.param_set(p, v);
+            }
+            Action::TogglePlay => {
+                self.play = if self.play.is_some() {
+                    None
+                } else {
+                    Some((Instant::now(), self.frame))
+                }
+            }
+            Action::JumpFrame(f) => self.set_frame(f),
+            Action::SnapView(i) => {
+                let (yaw, pitch) = bl_ui::axis_view(i);
+                self.cam.yaw = yaw;
+                self.cam.pitch = pitch;
+            }
+            Action::ResetView => self.cam = Camera::new(),
+            Action::Undo => self.undo(),
+            Action::ResetSculpt => self.reset_sculpt = true,
+            Action::AddSphere => self.set_mesh(sphere_mesh(), "SPHERE".to_string()),
+            Action::SaveSession => self.save_sculpt(),
+            Action::LoadSession => self.load_sculpt(),
             Action::SubdivUp => self.lmax = (self.lmax + 1).min(MAX_LEVEL),
             Action::SubdivDown => {
                 self.auto_subdiv = false;
@@ -6214,7 +7524,6 @@ impl State {
         }
     }
 
-
     fn read_disp_bytes(&self) -> Vec<u8> {
         let tw = tile_bytes(self.mesh.disp_res) as u64;
         let n = self.next_tile as u64;
@@ -6248,6 +7557,7 @@ impl State {
     fn hit(&self, m: (f32, f32)) -> Option<Action> {
         self.buttons
             .iter()
+            .rev()
             .find(|b| m.0 >= b.x && m.0 <= b.x + b.w && m.1 >= b.y && m.1 <= b.y + b.h)
             .map(|b| b.action)
     }
@@ -6262,7 +7572,11 @@ impl State {
         let now = Instant::now();
         let dt = (now - self.last).as_secs_f32();
         self.last = now;
-        self.ema = if self.ema == 0.0 { dt } else { self.ema * 0.97 + dt * 0.03 };
+        self.ema = if self.ema == 0.0 {
+            dt
+        } else {
+            self.ema * 0.97 + dt * 0.03
+        };
         self.worst = self.worst.max(dt);
         if now.duration_since(self.worst_t).as_secs_f32() > 1.0 {
             self.worst_shown = self.worst;
@@ -6281,15 +7595,16 @@ impl State {
         let kui = (self.window.scale_factor() as f32).max(0.5);
         let ui_w = w / kui;
         let ui_h = h / kui;
-        let lw = (ui_w * 0.19).clamp(230.0, 280.0);
-        let rw = (ui_w * 0.215).clamp(250.0, 310.0);
-        let menu_h = 32.0f32;
-        let status_h = 26.0f32;
-        let bottom_h = 232.0f32;
-        let vx_l = lw;
-        let vy_l = menu_h;
-        let vw_l = (ui_w - lw - rw).max(64.0);
-        let vh_l = (ui_h - menu_h - status_h - bottom_h).max(100.0);
+        let lay = bl_ui::Layout::new(ui_w, ui_h);
+        self.bl = lay;
+        if let Some((t0, f0)) = self.play {
+            self.frame = bl_ui::play_frame(f0, t0.elapsed().as_secs_f32());
+            self.redraw = self.redraw.max(2);
+        }
+        let vx_l = lay.viewport.x;
+        let vy_l = lay.viewport.y;
+        let vw_l = lay.viewport.w.max(64.0);
+        let vh_l = lay.viewport.h.max(64.0);
         let vx = (vx_l * kui).round().min(w - 1.0);
         let vy = (vy_l * kui).round().min(h - 1.0);
         let vw = ((vx_l + vw_l) * kui).round().min(w).max(vx + 1.0) - vx;
@@ -6314,10 +7629,16 @@ impl State {
             self.hover = self.pick_hit;
             if let Some(hp) = self.hover {
                 let mut near: Vec<u32> = Vec::new();
-                self.mesh.grid.query(&self.mesh.cpu_pb, hp, 0.0, &mut near, 0);
-                let lr = near.first().map(|&i| self.mesh.cpu_pb[i as usize].radius).unwrap_or(self.mesh.grid.avg_r);
+                self.mesh
+                    .grid
+                    .query(&self.mesh.cpu_pb, hp, 0.0, &mut near, 0);
+                let lr = near
+                    .first()
+                    .map(|&i| self.mesh.cpu_pb[i as usize].radius)
+                    .unwrap_or(self.mesh.grid.avg_r);
                 let min_r = (lr / self.mesh.disp_res as f32 * 1.5).max(1e-30);
-                self.brush_radius = (self.brush_scr * (hp - eye).length() * 2.0 / p11).clamp(min_r, 1.0);
+                self.brush_radius =
+                    (self.brush_scr * (hp - eye).length() * 2.0 / p11).clamp(min_r, 1.0);
             }
         }
         let mdx = self.mouse.0 - self.prev_mouse.0;
@@ -6339,7 +7660,8 @@ impl State {
                 *t = NO_TILE;
             }
             self.next_tile = 0;
-            self.queue.write_buffer(&self.mesh.ptable, 0, bytemuck::cast_slice(&self.page));
+            self.queue
+                .write_buffer(&self.mesh.ptable, 0, bytemuck::cast_slice(&self.page));
             self.clear_undo();
         }
         if !(self.sculpt && self.left) && self.undo.in_stroke() {
@@ -6353,7 +7675,13 @@ impl State {
                 let mut rad = self.brush_radius;
                 for _ in 0..10 {
                     list.clear();
-                    self.mesh.grid.query(&self.mesh.cpu_pb, hit, rad * rmul, &mut list, BRUSH_PATCH_CAP);
+                    self.mesh.grid.query(
+                        &self.mesh.cpu_pb,
+                        hit,
+                        rad * rmul,
+                        &mut list,
+                        BRUSH_PATCH_CAP,
+                    );
                     if list.len() <= BRUSH_PATCH_CAP {
                         break;
                     }
@@ -6364,8 +7692,11 @@ impl State {
                 for &pid in &list {
                     if self.page[pid as usize] == NO_TILE && self.next_tile < self.mesh.max_tiles {
                         self.page[pid as usize] = self.next_tile;
-                        self.queue
-                            .write_buffer(&self.mesh.ptable, pid as u64 * 4, bytemuck::bytes_of(&self.next_tile));
+                        self.queue.write_buffer(
+                            &self.mesh.ptable,
+                            pid as u64 * 4,
+                            bytemuck::bytes_of(&self.next_tile),
+                        );
                         self.next_tile += 1;
                     }
                 }
@@ -6377,11 +7708,13 @@ impl State {
                     }
                 }
                 if !list.is_empty() {
-                    self.queue.write_buffer(&self.mesh.plist, 0, bytemuck::cast_slice(&list));
+                    self.queue
+                        .write_buffer(&self.mesh.plist, 0, bytemuck::cast_slice(&list));
                     let sign = if self.ctrl { -1.0 } else { 1.0 };
                     let (cr, cu) = self.cam.basis();
                     let fwd = -self.cam.dir();
-                    let dirw = (cr * self.stroke_dir.0 - cu * self.stroke_dir.1).normalize_or_zero();
+                    let dirw =
+                        (cr * self.stroke_dir.0 - cu * self.stroke_dir.1).normalize_or_zero();
                     let rxv = if dirw == Vec3::ZERO { cr } else { dirw };
                     let ryv = rxv.cross(fwd);
                     let k = match self.brush_mode {
@@ -6401,7 +7734,8 @@ impl State {
                         ry: [ryv.x, ryv.y, ryv.z, ALPHA_RES as f32],
                         fw: [fwd.x, fwd.y, fwd.z, self.falloff],
                     };
-                    self.queue.write_buffer(&self.brush_buf, 0, bytemuck::bytes_of(&b));
+                    self.queue
+                        .write_buffer(&self.brush_buf, 0, bytemuck::bytes_of(&b));
                     brush_count = list.len() as u32;
                     self.sculpt_dirty = true;
                 }
@@ -6456,7 +7790,15 @@ impl State {
             let old = self.lod_scale;
             self.lod_scale = if self.ctrl_v2 {
                 match self.gpu_timer.as_ref().and_then(|t| t.last) {
-                    Some((c, d)) => next_lod_scale_v2(old, dq, (c + d) as f32, &BudgetParams { gpu_ms_budget: GPU_MS_BUDGET, ..BudgetParams::DEFAULT }),
+                    Some((c, d)) => next_lod_scale_v2(
+                        old,
+                        dq,
+                        (c + d) as f32,
+                        &BudgetParams {
+                            gpu_ms_budget: GPU_MS_BUDGET,
+                            ..BudgetParams::DEFAULT
+                        },
+                    ),
                     None => next_lod_scale_v2(old, dq, 0.0, &BudgetParams::DEFAULT),
                 }
             } else {
@@ -6470,7 +7812,13 @@ impl State {
         for i in 0..5 {
             pl[i] = planes[i].to_array();
         }
-        let mode = if self.wire { 2.0 } else if self.heat { 1.0 } else { 0.0 };
+        let mode = if self.wire {
+            2.0
+        } else if self.heat {
+            1.0
+        } else {
+            0.0
+        };
         let pc = self.mesh.patch_count;
         let uni = Uniforms {
             view_proj: vp.to_cols_array_2d(),
@@ -6479,7 +7827,12 @@ impl State {
             cam: [eye.x, eye.y, eye.z, near],
             screen: [vw, vh, self.hiz.w as f32, self.hiz.h as f32],
             proj: [p00, p11, self.prev_p.0, self.prev_p.1],
-            cfg0: [self.lmax.min(SHADER_MAX_LEVEL) as f32, self.target_px * self.lod_scale, self.mesh.disp_res as f32, pc as f32],
+            cfg0: [
+                self.lmax.min(SHADER_MAX_LEVEL) as f32,
+                self.target_px * self.lod_scale,
+                self.mesh.disp_res as f32,
+                pc as f32,
+            ],
             cfg1: [
                 if self.noise { 1.0 } else { 0.0 },
                 NOISE_AMP,
@@ -6500,12 +7853,18 @@ impl State {
                 if self.noise { 0.4 } else { 0.25 },
                 if self.next_tile > 0 { DISP_CLAMP } else { 0.0 },
             ],
-            cfg3: [self.mesh.list_cap as f32, TILE_LEVEL as f32, self.q_cap as f32, if self.phase2 { 1.0 } else { 0.0 }],
+            cfg3: [
+                self.mesh.list_cap as f32,
+                TILE_LEVEL as f32,
+                self.q_cap as f32,
+                if self.phase2 { 1.0 } else { 0.0 },
+            ],
             vpr: [vx / w, vy / h, vw / w, vh / h],
             cfg4: cfg4_for(self.blend_low),
         };
         self.update_sage_caps(eye, vh);
-        self.queue.write_buffer(&self.uniform_buf, 0, bytemuck::bytes_of(&uni));
+        self.queue
+            .write_buffer(&self.uniform_buf, 0, bytemuck::bytes_of(&uni));
         if self.phase2 {
             // Phase 2 tests against the Hi-Z rebuilt from this frame: its view is this frame's, Hi-Z test forced on, no re-recording.
             let mut uni2 = uni;
@@ -6513,7 +7872,8 @@ impl State {
             uni2.proj = [p00, p11, p00, p11];
             uni2.cfg1[3] = 1.0;
             uni2.cfg3[3] = 0.0;
-            self.queue.write_buffer(&self.uniform_buf2, 0, bytemuck::bytes_of(&uni2));
+            self.queue
+                .write_buffer(&self.uniform_buf2, 0, bytemuck::bytes_of(&uni2));
         }
 
         // ---- stats ----
@@ -6531,23 +7891,24 @@ impl State {
         let grid_pp = 2f64.powi(self.lmax as i32);
 
         let mut ui = Ui {
-            ov: Overlay { v: Vec::with_capacity(65536), w, h },
+            ov: Overlay {
+                v: Vec::with_capacity(65536),
+                w,
+                h,
+            },
             k: kui,
             srgb: self.config.format.is_srgb(),
             buttons: Vec::new(),
         };
-        let accent = 0x3d9bffu32;
-        let txt = 0xdcdfe4u32;
-        let dim = 0x9aa0aau32;
-        let brd = 0x2a2c31u32;
-        let panel = 0x1b1c1fu32;
         let bgc = {
-            let b = ui.c(0x17181b, 1.0);
-            wgpu::Color { r: b[0] as f64, g: b[1] as f64, b: b[2] as f64, a: 1.0 }
+            let b = ui.c(bl_ui::th::VIEWPORT, 1.0);
+            wgpu::Color {
+                r: b[0] as f64,
+                g: b[1] as f64,
+                b: b[2] as f64,
+                a: 1.0,
+            }
         };
-        let top = menu_h;
-        let bot = ui_h - status_h;
-
         // brush ring (inside viewport, drawn first so panels cover overflow)
         if let Some(hit) = self.hover {
             let c = vp * hit.extend(1.0);
@@ -6559,426 +7920,34 @@ impl State {
                 let col = ui.c(0xffcc33, 0.9);
                 for kk in 0..32 {
                     let a = kk as f32 / 32.0 * std::f32::consts::TAU;
-                    ui.ov.rect(sx + a.cos() * rpx - sr, sy + a.sin() * rpx - sr, 2.0 * sr, 2.0 * sr, col);
+                    ui.ov.rect(
+                        sx + a.cos() * rpx - sr,
+                        sy + a.sin() * rpx - sr,
+                        2.0 * sr,
+                        2.0 * sr,
+                        col,
+                    );
                 }
             }
         }
 
-        // HUD
-        {
-            let hw = vw_l.min(280.0);
-            let x0 = vx_l;
-            let y0 = vy_l;
-            let hud_h = 297.0f32;
-            ui.fill(x0, y0, hw, hud_h, 0x141517, 0.94);
-            ui.fill(x0 + hw - 1.0, y0, 1.0, hud_h, brd, 1.0);
-            ui.fill(x0, y0 + hud_h - 1.0, hw, 1.0, brd, 1.0);
-            let px = x0 + 14.0;
-            let pr = x0 + hw - 14.0;
-            let mut y = y0 + 14.0;
-            let fps_s = format!("{:.1}", fps);
-            let fw = ui.tw(&fps_s, 24.0);
-            ui.textc(px, y + 15.0, 24.0, &fps_s, 0xffb454);
-            ui.textc(px + fw + 8.0, y + 15.0, 11.0, "FPS", dim);
-            ui.textr(pr, y + 15.0, 12.0, &format!("{:.2} ms", self.ema * 1000.0), txt);
-            y += 30.0 + 12.0;
-            ui.fill(px, y, hw - 28.0, 1.0, brd, 1.0);
-            y += 1.0 + 12.0;
-            ui.textc(px, y + 7.0, 11.0, "Model at max level", dim);
-            y += 14.0 + 2.0;
-            ui.textc(px, y + 14.5, 26.0, &human_words(model_tris), accent);
-            y += 29.0 + 2.0;
-            ui.textc(px, y + 7.0, 11.0, &format!("quads · {:.2e}", model_tris), dim);
-            y += 14.0 + 12.0;
-            ui.fill(px, y, hw - 28.0, 1.0, brd, 1.0);
-            y += 1.0 + 12.0;
-            let rows = [
-                ("Worst 1s frame", format!("{:.1} ms", self.worst_shown * 1000.0)),
-                ("Drawn quads", human_words(drawn_tris)),
-                ("Throughput", format!("{} quads/s", human_words(drawn_tris * fps as f64))),
-                ("Per patch", human_words(per_patch)),
-            ];
-            for (l, v) in rows.iter() {
-                ui.textc(px, y + 7.0, 11.0, l, dim);
-                ui.textr(pr, y + 7.0, 11.0, v, txt);
-                y += 14.0 + 6.0;
-            }
-            ui.textc(px, y + 7.0, 10.0, &encode_hud_line(&self.pass_times), dim);
-            y += 18.0;
-            ui.textc(px, y + 7.0, 10.0, &gpu_hud_line(self.gpu_timer.as_ref().and_then(|t| t.last)), dim);
-            y += 18.0;
-            ui.textc(px, y + 7.0, 10.0, &sage_mode_hud_line(self.sage_mode), dim);
-            y += 18.0;
-            ui.textc(px, y + 7.0, 10.0, &self.sage_caps_st.hud(self.sage_caps_on, self.mesh.patch_count as usize), dim);
-        }
-
-        // view mode switcher
-        {
-            let labels = ["Shaded", "Wireframe", "LOD heat"];
-            let cur = if self.wire {
-                1
-            } else if self.heat {
-                2
-            } else {
-                0
-            };
-            let widths: Vec<f32> = labels.iter().map(|l| ui.tw(*l, 11.0) + 24.0).collect();
-            let total: f32 = widths.iter().sum();
-            let sx0 = vx_l + vw_l - 12.0 - total - 2.0;
-            let sy0 = vy_l + 12.0;
-            let bh = 28.0f32;
-            ui.fill(sx0, sy0, total + 2.0, bh + 2.0, brd, 1.0);
-            ui.fill(sx0 + 1.0, sy0 + 1.0, total, bh, 0x141517, 0.94);
-            let mut bx = sx0 + 1.0;
-            for (i, l) in labels.iter().enumerate() {
-                let on = cur == i;
-                if on {
-                    ui.fill(bx, sy0 + 1.0, widths[i], bh, accent, 1.0);
-                }
-                ui.textc(bx + 12.0, sy0 + 1.0 + bh / 2.0, 11.0, *l, if on { 0x04101f } else { txt });
-                ui.hot(bx, sy0 + 1.0, widths[i], bh, Action::SetView(i as u32));
-                bx += widths[i];
-            }
-        }
-
-        // axis gizmo
-        if vw_l >= 380.0 {
-            let (cr, cu) = self.cam.basis();
-            let gx = vx_l + 300.0 + 28.0;
-            let gy = vy_l + vh_l - 14.0 - 28.0;
-            let axes = [(Vec3::X, 0xe5604fu32), (Vec3::Y, 0x6fcf6f), (Vec3::Z, 0x3d9bff)];
-            for (a, col) in axes {
-                let ex = a.dot(cr) * 24.0;
-                let ey = -a.dot(cu) * 24.0;
-                ui.line(gx, gy, gx + ex, gy + ey, 2.0, col);
-            }
-            ui.fill(gx - 3.0, gy - 3.0, 6.0, 6.0, txt, 1.0);
-        }
-
-        // camera readout
-        {
-            let d = self.cam.dist;
-            let ds = if d < 1e-3 { format!("{:.3e}", d) } else { format!("{:.4}", d) };
-            let l1 = "Camera dist";
-            let bw_ = 1.0 + 12.0 + ui.tw(l1, 11.0) + 12.0 + ui.tw(&ds, 11.0) + 12.0;
-            let bh_ = 1.0 + 6.0 * 2.0 + 14.0;
-            let bx = vx_l + vw_l - bw_;
-            let by = vy_l + vh_l - bh_;
-            ui.fill(bx, by, bw_, bh_, 0x141517, 0.94);
-            ui.fill(bx, by, bw_, 1.0, brd, 1.0);
-            ui.fill(bx, by, 1.0, bh_, brd, 1.0);
-            ui.textc(bx + 13.0, by + 14.0, 11.0, l1, dim);
-            let vx2 = bx + 13.0 + ui.tw(l1, 11.0) + 12.0;
-            ui.textc(vx2, by + 14.0, 11.0, &ds, txt);
-        }
-
-        // ---------------- LEFT PANEL ----------------
-        {
-            ui.fill(0.0, top, lw, bot - top, panel, 1.0);
-            ui.fill(lw - 1.0, top, 1.0, bot - top, brd, 1.0);
-            let iw = lw - 1.0 - 24.0;
-            let mut y = top;
-            ui.header(0.0, y, lw - 1.0, "Tools", None, 12.0);
-            y += 26.0;
-            let bwt = (iw - 2.0) / 3.0;
-            let defs: [(&str, u32); 3] = [("Draw", 0), ("Clay", 1), ("Alpha", 2)];
-            for (i, (label, id)) in defs.iter().enumerate() {
-                let bx = 12.0 + i as f32 * (bwt + 1.0);
-                let by = y + 12.0;
-                let on = self.brush_mode == *id;
-                ui.fill(bx, by, bwt, 59.0, if on { accent } else { 0x34373e }, 1.0);
-                ui.fill(bx + 1.0, by + 1.0, bwt - 2.0, 57.0, if on { accent } else { 0x26282d }, 1.0);
-                let fg = if on { 0x04101f } else { txt };
-                let ix = bx + (bwt - 20.0) / 2.0;
-                let iy = by + 10.0;
-                ui.icon(i, ix, iy, fg);
-                let lwid = ui.tw(label, 11.0);
-                ui.textc(bx + (bwt - lwid) / 2.0, by + 10.0 + 20.0 + 5.0 + 7.0, 11.0, label, fg);
-                ui.hot(bx, by, bwt, 59.0, Action::SetBrush(*id));
-            }
-            y += 12.0 + 59.0 + 12.0;
-
-            ui.header(0.0, y, lw - 1.0, "Brush", None, 12.0);
-            y += 26.0;
-            let mut sy = y + 12.0;
-            let brush_sl = [
-                ("Radius", format!("{:.3}", self.brush_scr), self.brush_scr / 0.5),
-                ("Strength", format!("{:.2}", self.strength), self.strength.min(1.0)),
-                ("Falloff", format!("{:.2}", self.falloff), self.falloff),
-            ];
-            for (label, val, fr) in brush_sl.iter() {
-                ui.slider(12.0, sy, iw, label, val, *fr, accent);
-                sy += 25.0 + 12.0;
-            }
-            y += 12.0 + 3.0 * 25.0 + 2.0 * 12.0 + 12.0;
-
-            ui.header(0.0, y, lw - 1.0, "Alpha", None, 12.0);
-            y += 26.0;
-            let side = (iw - 12.0) / 4.0;
-            for i in 0..4usize {
-                let sx = 12.0 + i as f32 * (side + 4.0);
-                ui.swatch(i, sx, y + 12.0, side, i == 0, accent);
-            }
-            let by = y + 12.0 + side + 10.0;
-            ui.dashed(12.0, by, iw, 36.0, 0x3a3d45);
-            ui.textc(12.0 + 11.0, by + 18.0, 11.0, "Drop PNG / JPG to load alpha", dim);
-            y += 12.0 + side + 10.0 + 36.0 + 12.0;
-
-            ui.header(0.0, y, lw - 1.0, "Sculpt options", None, 12.0);
-            y += 26.0 + 8.0;
-            let rows = [
-                ("Sculpt", self.sculpt, Action::ToggleSculpt),
-                ("Deform base cage", self.deform, Action::ToggleDeform),
-                ("Alpha rotation", self.alpha_rot, Action::ToggleAlphaRot),
-                ("Alpha follows stroke", self.follow, Action::ToggleFollow),
-            ];
-            for (l, on, a) in rows.iter() {
-                ui.toggle(12.0, y, iw, l, *on, *a, accent);
-                y += 30.0;
-            }
-        }
-
-        // ---------------- RIGHT PANEL ----------------
-        {
-            let xr = ui_w - rw;
-            ui.fill(xr, top, rw, bot - top, panel, 1.0);
-            ui.fill(xr, top, 1.0, bot - top, brd, 1.0);
-            let ix = xr + 1.0 + 12.0;
-            let iwr = rw - 1.0 - 24.0;
-            let hx = xr + 1.0;
-            let hwid = rw - 1.0;
-            let mut y = top;
-            ui.header(hx, y, hwid, "Mesh", None, 12.0);
-            y += 26.0 + 12.0;
-            let d_res = self.mesh.disp_res;
-            let mesh_rows = [
-                ("Base", self.mesh_label.clone()),
-                ("Patches", human_words(pc as f64)),
-                ("Displacement grid", format!("{} × {}", d_res, d_res)),
-                ("Grid per patch", format!("{} × {}", human_words(grid_pp), human_words(grid_pp))),
-            ];
-            for (l, v) in mesh_rows.iter() {
-                ui.textc(ix, y + 7.0, 11.0, l, dim);
-                ui.textr(ix + iwr, y + 7.0, 11.0, v, txt);
-                y += 20.0;
-            }
-            y += 12.0 - 6.0;
-
-            ui.header(hx, y, hwid, "Subdivision", None, 12.0);
-            y += 26.0 + 12.0;
-            let lf = (self.lmax as f32 / MAX_LEVEL as f32).max(0.04);
-            ui.slider(ix, y, iwr, "Max level", &format!("{} / {}", self.lmax, MAX_LEVEL), lf, accent);
-            y += 25.0 + 10.0;
-            let bw2 = (iwr - 4.0) / 2.0;
-            ui.button(ix, y, bw2, 31.0, "Subdiv +", 0x26282d, Some(0x34373e), txt, 12.0, Action::SubdivUp);
-            ui.button(ix + bw2 + 4.0, y, bw2, 31.0, "Subdiv −", 0x26282d, Some(0x34373e), txt, 12.0, Action::SubdivDown);
-            y += 31.0 + 10.0;
-            ui.toggle(ix, y, iwr, "Auto subdiv (zoom raises level)", self.auto_subdiv, Action::ToggleAuto, accent);
-            y += 30.0 + 12.0;
-
-            ui.header(hx, y, hwid, "Level of detail", None, 12.0);
-            y += 26.0 + 12.0;
-            let lod_px = self.target_px * self.lod_scale;
-            ui.slider(ix, y, iwr, "LOD target", &format!("{:.1} px", lod_px), lod_px / 20.0, accent);
-            y += 25.0 + 10.0;
-            ui.toggle(ix, y, iwr, "LOD", self.lod, Action::ToggleLod, accent);
-            y += 30.0;
-            ui.toggle(ix, y, iwr, "LOD heat map", self.heat, Action::ToggleHeat, accent);
-            y += 30.0 + 12.0;
-
-            ui.header(hx, y, hwid, "Culling", None, 12.0);
-            y += 26.0 + 8.0;
-            ui.toggle(ix, y, iwr, "Occlusion culling", self.occlusion, Action::ToggleOcclusion, accent);
-            y += 30.0;
-            ui.toggle(ix, y, iwr, "Hardware cull", self.hw_cull, Action::ToggleCull, accent);
-            y += 30.0 + 8.0;
-
-            ui.header(hx, y, hwid, "Display", None, 12.0);
-            y += 26.0 + 8.0;
-            ui.toggle(ix, y, iwr, "VSync", self.vsync, Action::ToggleVsync, accent);
-            y += 30.0;
-            ui.toggle(ix, y, iwr, "Noise", self.noise, Action::ToggleNoise, accent);
-            y += 30.0;
-            ui.toggle(ix, y, iwr, "Budget controller v2", self.ctrl_v2, Action::ToggleCtrlV2, accent);
-            y += 30.0;
-            ui.toggle(ix, y, iwr, "SAGE caps (Y)", self.sage_caps_on, Action::ToggleSageCaps, accent);
-            y += 30.0;
-            ui.toggle(ix, y, iwr, "Patch blend 0.25 (J)", self.blend_low, Action::ToggleBlend025, accent);
-        }
-
-        // ---------------- BOTTOM PANEL ----------------
-        {
-            let x0 = lw;
-            let bw = ui_w - lw - rw;
-            let y0 = vy_l + vh_l;
-            ui.fill(x0, y0, bw, bot - y0, panel, 1.0);
-            ui.fill(x0, y0, bw, 1.0, brd, 1.0);
-            let basis = [320.0f32, 280.0, 340.0];
-            let sum = 940.0f32;
-            let cw: Vec<f32> = if bw >= sum {
-                basis.iter().map(|b| b + (bw - sum) / 3.0).collect()
-            } else {
-                basis.iter().map(|b| b * bw / sum).collect()
-            };
-            let hy = y0 + 1.0;
-
-            // culling pipeline
-            {
-                let x = x0;
-                let wc = cw[0];
-                ui.fill(x + wc - 1.0, hy, 1.0, bot - hy, brd, 1.0);
-                ui.header(x, hy, wc - 1.0, "Culling pipeline", None, 14.0);
-                let ix = x + 14.0;
-                let iwc = wc - 1.0 - 28.0;
-                let mut y = hy + 26.0 + 12.0;
-                let total = pc.max(1) as f32;
-                let rows = [
-                    ("Patches total", pc as u64, 0x5b6472u32),
-                    ("Frustum", st[STAT_BASE] as u64, 0x5b6472),
-                    ("Normal cone", st[STAT_BASE + 1] as u64, 0x5b6472),
-                    ("Occlusion · drawn", st[STAT_BASE + 2] as u64, accent),
-                    ("Dropped (list full)", st[STAT_BASE + 3] as u64, 0xd9534f),
-                    ("Stack/queue full", st[STAT_BASE + 4] as u64, 0xd9534f),
-                    ("Guard / rounds left", st[STAT_BASE + 5] as u64, 0xd9534f),
-                ];
-                let mut rows = rows.to_vec();
-                if self.phase2 {
-                    rows.push(("Phase 2 · Hi-Z rejected", self.phase2_stats[1] as u64, 0x5b6472u32));
-                    rows.push(("Phase 2 · recovered tiles", self.phase2_stats[0] as u64, accent));
-                }
-                if self.ctrl_v2 {
-                    rows.push(("Ctrl v2 · LOD scale x100", (self.lod_scale * 100.0) as u64, accent));
-                    rows.push(("Ctrl v2 · drawn quads", self.ctrl_dq as u64, accent));
-                    rows.push(("Ctrl v2 · scale step x1000 (pop proxy)", (self.ctrl_step * 1000.0) as u64, 0x5b6472u32));
-                }
-                for (l, n, col) in rows.iter() {
-                    ui.textc(ix, y + 7.0, 12.0, l, txt);
-                    ui.textr(ix + iwc, y + 7.0, 12.0, &commas(*n), txt);
-                    ui.fill(ix, y + 14.0 + 5.0, iwc, 4.0, 0x2c2e34, 1.0);
-                    ui.fill(ix, y + 14.0 + 5.0, iwc * (*n as f32 / total).clamp(0.0, 1.0), 4.0, *col, 1.0);
-                    y += 23.0 + 10.0;
-                }
-            }
-
-            // patches per level
-            {
-                let x = x0 + cw[0];
-                let wc = cw[1];
-                ui.fill(x + wc - 1.0, hy, 1.0, bot - hy, brd, 1.0);
-                ui.header(x, hy, wc - 1.0, "Patches per level", Some("log scale"), 14.0);
-                let ix = x + 14.0;
-                let iwc = wc - 1.0 - 28.0;
-                let mut y = hy + 26.0 + 12.0;
-                let maxn = lvl_cnt[0..4].iter().copied().max().unwrap_or(1).max(2);
-                let mx = (maxn as f32).log10();
-                let bar_x = ix + 22.0 + 10.0;
-                let bar_w = (iwc - 22.0 - 10.0 - 10.0 - 64.0).max(10.0);
-                for l in 0..4usize {
-                    let n = lvl_cnt[l];
-                    ui.textc(ix, y + 7.0, 12.0, &format!("L{}", l), dim);
-                    ui.fill(bar_x, y + 4.0, bar_w, 6.0, 0x2c2e34, 1.0);
-                    if n > 0 {
-                        let fr = ((n as f32).log10() / mx).clamp(0.02, 1.0);
-                        ui.fill(bar_x, y + 4.0, bar_w * fr, 6.0, accent, 1.0);
-                    }
-                    ui.textr(ix + iwc, y + 7.0, 12.0, &commas(n as u64), txt);
-                    y += 14.0 + 12.0;
-                }
-                let rest: u64 = lvl_cnt[4..NL].iter().map(|&v| v as u64).sum();
-                ui.textc(ix, y + 7.0, 11.0, &format!("Levels 4–9: {} patches", commas(rest)), dim);
-            }
-
-            // memory & export
-            {
-                let x = x0 + cw[0] + cw[1];
-                let wc = cw[2];
-                ui.header(x, hy, wc, "Memory & export", None, 14.0);
-                let ix = x + 14.0;
-                let iwc = wc - 28.0;
-                let mut y = hy + 26.0 + 12.0;
-                let rows = [
-                    ("GPU memory used", format!("{:.1} MB", mem_mb), accent),
-                    ("Explicit mesh would be", format!("{} GB", human_words(explicit_gb)), txt),
-                    ("Sculpt tiles", format!("{} / {}", self.next_tile, self.mesh.max_tiles), txt),
-                ];
-                for (l, v, col) in rows.iter() {
-                    ui.textc(ix, y + 7.0, 11.0, l, dim);
-                    ui.textr(ix + iwc, y + 7.0, 11.0, v, *col);
-                    y += 20.0;
-                }
-                y += 12.0 - 6.0;
-                let exps = [
-                    ("Export GLB 1M", Action::Export1M),
-                    ("Export GLB 10M", Action::Export10M),
-                    ("Export GLB 100M", Action::Export100M),
-                    ("Export FBX 1M", Action::ExportFbx1M),
-                    ("Export FBX 10M", Action::ExportFbx10M),
-                    ("Export FBX 100M", Action::ExportFbx100M),
-                ];
-                let mut ex = ix;
-                let mut ey = y;
-                for (lab, a) in exps.iter() {
-                    let bwid = ui.tw(lab, 11.0) + 20.0;
-                    if ex + bwid > ix + iwc && ex > ix {
-                        ex = ix;
-                        ey += 32.0;
-                    }
-                    ui.button(ex, ey, bwid, 28.0, lab, 0x26282d, Some(0x34373e), txt, 11.0, *a);
-                    ex += bwid + 4.0;
-                }
-                y = ey + 28.0 + 12.0;
-                let bw2 = (iwc - 4.0) / 2.0;
-                ui.button(ix, y, bw2, 31.0, "Save .mpz", accent, None, 0x04101f, 12.0, Action::SaveMpz);
-                ui.button(ix + bw2 + 4.0, y, bw2, 31.0, "Load .mpz", 0x26282d, Some(0x34373e), txt, 12.0, Action::LoadMpz);
-            }
-        }
-
-        // ---------------- MENU BAR ----------------
-        {
-            ui.fill(0.0, 0.0, ui_w, menu_h, panel, 1.0);
-            ui.fill(0.0, menu_h - 1.0, ui_w, 1.0, brd, 1.0);
-            ui.fill(12.0, 11.0, 10.0, 10.0, accent, 1.0);
-            ui.textc(30.0, 16.0, 12.0, "INFINIMESH", txt);
-            let mut mx = 30.0 + ui.tw("INFINIMESH", 12.0) + 16.0;
-            for name in ["File", "Edit", "Sculpt", "View", "Export", "Help"] {
-                ui.textc(mx + 12.0, 16.0, 12.0, name, txt);
-                mx += ui.tw(name, 12.0) + 24.0;
-            }
-            let gpu = self.gpu_name.clone();
-            let gw = ui.tw(&gpu, 11.0);
-            ui.textr(ui_w - 12.0, 16.0, 11.0, &gpu, dim);
-            ui.fill(ui_w - 12.0 - gw - 8.0 - 6.0, 13.0, 6.0, 6.0, accent, 1.0);
-        }
-
-        // ---------------- STATUS BAR ----------------
-        {
-            let y = ui_h - status_h;
-            ui.fill(0.0, y, ui_w, status_h, panel, 1.0);
-            ui.fill(0.0, y, ui_w, 1.0, brd, 1.0);
-            let cy = y + status_h / 2.0 + 0.5;
-            let items = [
-                ("LMB", "orbit"),
-                ("RMB / MMB", "pan"),
-                ("Wheel", "zoom"),
-                ("S", "sculpt"),
-                ("F", "region"),
-                ("Ctrl+Z", "undo"),
-                ("F10", "save .mpz"),
-            ];
-            let mut sx = 12.0f32;
-            for (kk, d) in items.iter() {
-                ui.textc(sx, cy, 11.0, kk, txt);
-                sx += ui.tw(kk, 11.0) + 6.0;
-                ui.textc(sx, cy, 11.0, d, dim);
-                sx += ui.tw(d, 11.0) + 18.0;
-            }
-            ui.textr(ui_w - 12.0, cy, 11.0, "Drop an .obj or .mpz file to import", dim);
-        }
+        let fstats = bl_draw::FrameStats {
+            fps,
+            drawn_quads: drawn_tris,
+            model_quads: model_tris,
+            per_patch,
+            grid_pp,
+            explicit_gb,
+            mem_mb,
+            lvl_cnt,
+        };
+        self.draw_blender(&mut ui, &lay, &fstats);
 
         let mut ov = ui.ov;
         self.buttons = ui.buttons;
         ov.v.truncate(OVERLAY_CAP);
-        self.queue.write_buffer(&self.overlay_buf, 0, bytemuck::cast_slice(&ov.v));
+        self.queue
+            .write_buffer(&self.overlay_buf, 0, bytemuck::cast_slice(&ov.v));
 
         // ---- frame ----
         let frame = match self.surface.get_current_texture() {
@@ -7005,16 +7974,31 @@ impl State {
         {
             let tw = tile_bytes(self.mesh.disp_res) as u64;
             for (tile, slot) in std::mem::take(&mut self.pending_restore) {
-                enc.copy_buffer_to_buffer(&self.undo_buf, slot as u64 * tw, &self.mesh.disp, tile as u64 * tw, tw);
+                enc.copy_buffer_to_buffer(
+                    &self.undo_buf,
+                    slot as u64 * tw,
+                    &self.mesh.disp,
+                    tile as u64 * tw,
+                    tw,
+                );
             }
             for (tile, slot) in std::mem::take(&mut self.pending_undo) {
-                enc.copy_buffer_to_buffer(&self.mesh.disp, tile as u64 * tw, &self.undo_buf, slot as u64 * tw, tw);
+                enc.copy_buffer_to_buffer(
+                    &self.mesh.disp,
+                    tile as u64 * tw,
+                    &self.undo_buf,
+                    slot as u64 * tw,
+                    tw,
+                );
             }
         }
         if brush_count > 0 {
             let bpr = (self.mesh.disp_res + 8) / 8;
             timed(&mut pt, PassId::Brush, || {
-                let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("brush"), timestamp_writes: None });
+                let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                    label: Some("brush"),
+                    timestamp_writes: None,
+                });
                 pass.set_pipeline(&self.cs_brush);
                 pass.set_bind_group(0, self.brush_bg.as_ref().unwrap(), &[]);
                 pass.dispatch_workgroups(brush_count, bpr * bpr, 1);
@@ -7025,49 +8009,61 @@ impl State {
             if self.cull_queue && self.q_cap > 0 {
                 self.record_cull_queue(&mut enc, pc);
             } else {
-                let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("cull"), timestamp_writes: self.gpu_timer.as_ref().and_then(|t| t.cull_only()) });
+                let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                    label: Some("cull"),
+                    timestamp_writes: self.gpu_timer.as_ref().and_then(|t| t.cull_only()),
+                });
                 pass.set_bind_group(0, self.cull_bg.as_ref().unwrap(), &[]);
                 pass.set_pipeline(&self.cs_reset);
                 pass.dispatch_workgroups(1, 1, 1);
                 pass.set_pipeline(&self.cs_cull);
-                { let g = (pc + 63) / 64; pass.dispatch_workgroups(g.min(32768), (g + 32767) / 32768, 1); }
+                {
+                    let g = (pc + 63) / 64;
+                    pass.dispatch_workgroups(g.min(32768), (g + 32767) / 32768, 1);
+                }
             }
         });
 
         timed(&mut pt, PassId::Render, || {
-                let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("main"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &view,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(bgc),
-                            store: wgpu::StoreOp::Store,
-                        },
-                    })],
-                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                        view: &self.depth_view,
-                        depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0.0), store: wgpu::StoreOp::Store }),
-                        stencil_ops: None,
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("main"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(bgc),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.depth_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(0.0),
+                        store: wgpu::StoreOp::Store,
                     }),
-                    timestamp_writes: self.gpu_timer.as_ref().and_then(|t| t.draw()),
-                    occlusion_query_set: None,
-                });
-                let pi = (if self.wire { 2 } else { 0 }) + (if self.hw_cull { 1 } else { 0 });
-                let pipe = self.pipes[pi].as_ref().or(self.pipes[if self.hw_cull { 1 } else { 0 }].as_ref()).unwrap();
-                pass.set_pipeline(pipe);
-                pass.set_viewport(vx, vy, vw, vh, 0.0, 1.0);
-                pass.set_scissor_rect(vx as u32, vy as u32, vw as u32, vh as u32);
-                pass.set_bind_group(0, self.render_bg.as_ref().unwrap(), &[]);
-                for l in 0..NL {
-                    pass.set_bind_group(1, &self.level_bg, &[(l * 256) as u32]);
-                    if l <= IDX_MAX {
-                        pass.set_index_buffer(self.index_bufs[l].slice(..), wgpu::IndexFormat::Uint32);
-                        pass.draw_indexed_indirect(&self.args_buf, (l * 20) as u64);
-                    } else {
-                        pass.draw_indirect(&self.args_buf, (l * 20) as u64);
-                    }
+                    stencil_ops: None,
+                }),
+                timestamp_writes: self.gpu_timer.as_ref().and_then(|t| t.draw()),
+                occlusion_query_set: None,
+            });
+            let pi = (if self.wire { 2 } else { 0 }) + (if self.hw_cull { 1 } else { 0 });
+            let pipe = self.pipes[pi]
+                .as_ref()
+                .or(self.pipes[if self.hw_cull { 1 } else { 0 }].as_ref())
+                .unwrap();
+            pass.set_pipeline(pipe);
+            pass.set_viewport(vx, vy, vw, vh, 0.0, 1.0);
+            pass.set_scissor_rect(vx as u32, vy as u32, vw as u32, vh as u32);
+            pass.set_bind_group(0, self.render_bg.as_ref().unwrap(), &[]);
+            for l in 0..NL {
+                pass.set_bind_group(1, &self.level_bg, &[(l * 256) as u32]);
+                if l <= IDX_MAX {
+                    pass.set_index_buffer(self.index_bufs[l].slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed_indirect(&self.args_buf, (l * 20) as u64);
+                } else {
+                    pass.draw_indirect(&self.args_buf, (l * 20) as u64);
                 }
+            }
         });
 
         if let Some(t) = self.gpu_timer.as_ref() {
@@ -7077,10 +8073,16 @@ impl State {
 
         if self.phase2 {
             {
-                let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("recull"), timestamp_writes: None });
+                let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                    label: Some("recull"),
+                    timestamp_writes: None,
+                });
                 pass.set_bind_group(0, self.cull_bg2.as_ref().unwrap(), &[]);
                 pass.set_pipeline(&self.cs_recull);
-                { let g = (pc + 63) / 64; pass.dispatch_workgroups(g.min(32768), (g + 32767) / 32768, 1); }
+                {
+                    let g = (pc + 63) / 64;
+                    pass.dispatch_workgroups(g.min(32768), (g + 32767) / 32768, 1);
+                }
             }
             {
                 let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -7088,18 +8090,27 @@ impl State {
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &view,
                         resolve_target: None,
-                        ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Load,
+                            store: wgpu::StoreOp::Store,
+                        },
                     })],
                     depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                         view: &self.depth_view,
-                        depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store }),
+                        depth_ops: Some(wgpu::Operations {
+                            load: wgpu::LoadOp::Load,
+                            store: wgpu::StoreOp::Store,
+                        }),
                         stencil_ops: None,
                     }),
                     timestamp_writes: None,
                     occlusion_query_set: None,
                 });
                 let pi = (if self.wire { 2 } else { 0 }) + (if self.hw_cull { 1 } else { 0 });
-                let pipe = self.pipes[pi].as_ref().or(self.pipes[if self.hw_cull { 1 } else { 0 }].as_ref()).unwrap();
+                let pipe = self.pipes[pi]
+                    .as_ref()
+                    .or(self.pipes[if self.hw_cull { 1 } else { 0 }].as_ref())
+                    .unwrap();
                 pass.set_pipeline(pipe);
                 pass.set_viewport(vx, vy, vw, vh, 0.0, 1.0);
                 pass.set_scissor_rect(vx as u32, vy as u32, vw as u32, vh as u32);
@@ -7107,7 +8118,10 @@ impl State {
                 for l in 0..NL {
                     pass.set_bind_group(1, &self.level_bg, &[(l * 256) as u32]);
                     if l <= IDX_MAX {
-                        pass.set_index_buffer(self.index_bufs[l].slice(..), wgpu::IndexFormat::Uint32);
+                        pass.set_index_buffer(
+                            self.index_bufs[l].slice(..),
+                            wgpu::IndexFormat::Uint32,
+                        );
                         pass.draw_indexed_indirect(&self.args2_buf, (l * 20) as u64);
                     } else {
                         pass.draw_indirect(&self.args2_buf, (l * 20) as u64);
@@ -7123,7 +8137,10 @@ impl State {
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &view,
                     resolve_target: None,
-                    ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
                 })],
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
@@ -7147,9 +8164,17 @@ impl State {
                 },
                 wgpu::ImageCopyBuffer {
                     buffer: &self.pick_buf,
-                    layout: wgpu::ImageDataLayout { offset: 0, bytes_per_row: Some(256), rows_per_image: Some(1) },
+                    layout: wgpu::ImageDataLayout {
+                        offset: 0,
+                        bytes_per_row: Some(256),
+                        rows_per_image: Some(1),
+                    },
                 },
-                wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+                wgpu::Extent3d {
+                    width: 1,
+                    height: 1,
+                    depth_or_array_layers: 1,
+                },
             );
             self.pick_px = (px as f32, py as f32);
             self.pick_vp = vp;
@@ -7157,8 +8182,20 @@ impl State {
         let do_copy = !self.rb_pending;
         if do_copy {
             enc.copy_buffer_to_buffer(&self.args_buf, 0, &self.rb_buf, 0, (ARGS_U32 * 4) as u64);
-            enc.copy_buffer_to_buffer(&self.args2_buf, (STAT_BASE as u64 + 2) * 4, &self.rb_buf, (ARGS_U32 * 4) as u64, 4);
-            enc.copy_buffer_to_buffer(&self.q_ctl, 20, &self.rb_buf, ((ARGS_U32 + 1) * 4) as u64, 4);
+            enc.copy_buffer_to_buffer(
+                &self.args2_buf,
+                (STAT_BASE as u64 + 2) * 4,
+                &self.rb_buf,
+                (ARGS_U32 * 4) as u64,
+                4,
+            );
+            enc.copy_buffer_to_buffer(
+                &self.q_ctl,
+                20,
+                &self.rb_buf,
+                ((ARGS_U32 + 1) * 4) as u64,
+                4,
+            );
         }
         self.pass_times = pt;
         self.queue.submit(Some(enc.finish()));
@@ -7170,16 +8207,20 @@ impl State {
 
         if do_copy {
             let ready = self.rb_ready.clone();
-            self.rb_buf.slice(..).map_async(wgpu::MapMode::Read, move |r| {
-                ready.store(r.is_ok(), Ordering::SeqCst);
-            });
+            self.rb_buf
+                .slice(..)
+                .map_async(wgpu::MapMode::Read, move |r| {
+                    ready.store(r.is_ok(), Ordering::SeqCst);
+                });
             self.rb_pending = true;
         }
         if pick_copy {
             let ready = self.pick_ready.clone();
-            self.pick_buf.slice(..).map_async(wgpu::MapMode::Read, move |r| {
-                ready.store(r.is_ok(), Ordering::SeqCst);
-            });
+            self.pick_buf
+                .slice(..)
+                .map_async(wgpu::MapMode::Read, move |r| {
+                    ready.store(r.is_ok(), Ordering::SeqCst);
+                });
             self.pick_pending = true;
         }
         self.device.poll(wgpu::Maintain::Poll);
@@ -7271,7 +8312,20 @@ impl ApplicationHandler for App {
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     match code {
-                        KeyCode::Space | KeyCode::ArrowUp | KeyCode::Equal => s.apply(Action::SubdivUp),
+                        KeyCode::Space => s.apply(Action::TogglePlay),
+                        KeyCode::ArrowLeft if s.shift => {
+                            s.apply(Action::JumpFrame(bl_ui::FRAME_START))
+                        }
+                        KeyCode::ArrowRight if s.shift => {
+                            s.apply(Action::JumpFrame(bl_ui::FRAME_END))
+                        }
+                        KeyCode::ArrowLeft => s.set_frame(s.frame - 1),
+                        KeyCode::ArrowRight => s.set_frame(s.frame + 1),
+                        KeyCode::Numpad1 => s.apply(Action::SnapView(if s.ctrl { 1 } else { 0 })),
+                        KeyCode::Numpad3 => s.apply(Action::SnapView(if s.ctrl { 3 } else { 2 })),
+                        KeyCode::Numpad7 => s.apply(Action::SnapView(if s.ctrl { 5 } else { 4 })),
+                        KeyCode::Home => s.apply(Action::ResetView),
+                        KeyCode::ArrowUp | KeyCode::Equal => s.apply(Action::SubdivUp),
                         KeyCode::ArrowDown | KeyCode::Minus => s.apply(Action::SubdivDown),
                         KeyCode::KeyL => s.apply(Action::ToggleLod),
                         KeyCode::KeyO => s.apply(Action::ToggleOcclusion),
@@ -7315,6 +8369,7 @@ impl ApplicationHandler for App {
                         KeyCode::BracketRight => s.brush_scr = (s.brush_scr * 1.15).min(0.5),
                         KeyCode::Comma => s.target_px = (s.target_px / 1.25).max(0.5),
                         KeyCode::Period => s.target_px = (s.target_px * 1.25).min(32.0),
+                        KeyCode::Escape if s.open_menu.is_some() => s.open_menu = None,
                         KeyCode::Escape => el.exit(),
                         _ => {}
                     }
@@ -7325,13 +8380,26 @@ impl ApplicationHandler for App {
                 match button {
                     MouseButton::Left => {
                         if pressed {
-                            if let Some(a) = s.hit(s.mouse) {
-                                s.apply(a);
-                            } else if s.in_vp(s.mouse) {
-                                s.left = true;
+                            match s.hit(s.mouse) {
+                                Some(Action::Drag(p)) => {
+                                    s.open_menu = None;
+                                    s.drag = Some((p, 0.0));
+                                }
+                                Some(Action::Scrub) => {
+                                    s.open_menu = None;
+                                    s.scrubbing = true;
+                                    let (x0, w) = s.ruler;
+                                    let k = (s.window.scale_factor() as f32).max(0.5);
+                                    s.set_frame(bl_ui::frame_at(s.mouse.0 / k, x0, w));
+                                }
+                                Some(a) => s.apply(a),
+                                None if s.in_vp(s.mouse) => s.left = true,
+                                None => {}
                             }
                         } else {
                             s.left = false;
+                            s.drag = None;
+                            s.scrubbing = false;
                         }
                     }
                     MouseButton::Right => s.right = pressed && s.in_vp(s.mouse),
@@ -7343,12 +8411,24 @@ impl ApplicationHandler for App {
                 let (nx, ny) = (position.x as f32, position.y as f32);
                 let (dx, dy) = (nx - s.mouse.0, ny - s.mouse.1);
                 s.mouse = (nx, ny);
+                let k = (s.window.scale_factor() as f32).max(0.5);
+                if s.drag.is_some() {
+                    s.drag_param(dx / k);
+                    return;
+                }
+                if s.scrubbing {
+                    let (x0, w) = s.ruler;
+                    s.set_frame(bl_ui::frame_at(nx / k, x0, w));
+                    return;
+                }
                 let tool = s.sculpt || s.deform;
-                let pan = s.mid || (!tool && (s.right || (s.left && s.shift)));
-                let orbit = (!tool && s.left && !s.shift) || (tool && s.right);
+                let pan = (s.mid && s.shift) || (!tool && (s.right || (s.left && s.shift)));
+                let orbit =
+                    (s.mid && !s.shift) || (!tool && s.left && !s.shift) || (tool && s.right);
                 if pan {
                     let (right, up) = s.cam.basis();
-                    let k = (s.cam.dist * 2.0 * (FOV_Y * 0.5).tan() as f64 / s.vrect.3 as f64) as f32;
+                    let k =
+                        (s.cam.dist * 2.0 * (FOV_Y * 0.5).tan() as f64 / s.vrect.3 as f64) as f32;
                     s.cam.target += (-right * dx + up * dy) * k;
                 } else if orbit {
                     s.cam.yaw -= dx * 0.005;
@@ -7356,13 +8436,18 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
-                if !s.in_vp(s.mouse) {
-                    return;
-                }
                 let y = match delta {
                     MouseScrollDelta::LineDelta(_, y) => y,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32 / 40.0,
                 };
+                let k = (s.window.scale_factor() as f32).max(0.5);
+                if s.bl.props_body.contains(s.mouse.0 / k, s.mouse.1 / k) {
+                    s.props_scroll = (s.props_scroll - y * 40.0).max(0.0);
+                    return;
+                }
+                if !s.in_vp(s.mouse) {
+                    return;
+                }
                 let mut f = 0.88f32.powf(y);
                 let eye = s.cam.eye();
                 if let Some(hp) = s.pick_hit {
@@ -7384,14 +8469,20 @@ impl ApplicationHandler for App {
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         if let Some(s) = self.state.as_mut() {
-            if s.sculpt_dirty && !s.left && s.next_tile > 0 && s.last_autosave.elapsed().as_secs() >= 60 {
+            if s.sculpt_dirty
+                && !s.left
+                && s.next_tile > 0
+                && s.last_autosave.elapsed().as_secs() >= 60
+            {
                 s.autosave();
             }
             if s.redraw > 0 || (s.sculpt && s.left) {
                 el.set_control_flow(ControlFlow::Poll);
                 s.window.request_redraw();
             } else {
-                el.set_control_flow(ControlFlow::WaitUntil(Instant::now() + std::time::Duration::from_millis(500)));
+                el.set_control_flow(ControlFlow::WaitUntil(
+                    Instant::now() + std::time::Duration::from_millis(500),
+                ));
             }
         }
     }
@@ -7403,7 +8494,11 @@ fn main() {
         let code = match parsed.and_then(|a| {
             REFINE_MIN.store(bench::BENCH_MIN_PATCHES, Ordering::Relaxed);
             let mesh = load_bench_model(&a.model)?;
-            let csv = if a.caps { bench::run_caps_bench(&mesh, a.frames, a.budget, a.radius) } else { bench::run_bench_full(&mesh, a.frames, a.budget, a.radius, a.max_step) };
+            let csv = if a.caps {
+                bench::run_caps_bench(&mesh, a.frames, a.budget, a.radius)
+            } else {
+                bench::run_bench_full(&mesh, a.frames, a.budget, a.radius, a.max_step)
+            };
             match &a.out {
                 Some(o) => std::fs::write(o, &csv).map_err(|e| format!("write {o}: {e}")),
                 None => {
@@ -7422,7 +8517,10 @@ fn main() {
     }
     let el = EventLoop::new().unwrap();
     el.set_control_flow(ControlFlow::Poll);
-    let mut app = App { state: None, initial: std::env::args().nth(1) };
+    let mut app = App {
+        state: None,
+        initial: std::env::args().nth(1),
+    };
     el.run_app(&mut app).unwrap();
 }
 
@@ -7443,7 +8541,10 @@ mod lod_scale_tests {
                 s = next_lod_scale(s, load(s, base));
             }
             let q = load(s, base);
-            assert!(q <= QUAD_BUDGET * 1.2 && q >= QUAD_BUDGET * 0.5, "base {base}: quads {q}");
+            assert!(
+                q <= QUAD_BUDGET * 1.2 && q >= QUAD_BUDGET * 0.5,
+                "base {base}: quads {q}"
+            );
         }
     }
 
@@ -7477,7 +8578,10 @@ mod tile_error_tests {
         for l in 0..10 {
             let a = tile_error_px(1024.0, l, 24, 0.01);
             let b = tile_error_px(1024.0, l + 1, 24, 0.01);
-            assert!(a > 0.0 && ((b / a) - 0.25).abs() < 1e-5, "level {l}: {a} {b}");
+            assert!(
+                a > 0.0 && ((b / a) - 0.25).abs() < 1e-5,
+                "level {l}: {a} {b}"
+            );
         }
     }
 
@@ -7523,7 +8627,11 @@ mod level_hysteresis_tests {
         for i in 0..400 {
             let w = i as f32 * 0.05;
             for prev in 0..24 {
-                assert_eq!(level_with_hysteresis(prev, w, 0.0, 24), plain(w, 24), "w {w} prev {prev}");
+                assert_eq!(
+                    level_with_hysteresis(prev, w, 0.0, 24),
+                    plain(w, 24),
+                    "w {w} prev {prev}"
+                );
             }
         }
     }
@@ -7566,7 +8674,10 @@ mod level_hysteresis_tests {
         for prev in 0..30 {
             for i in 0..100 {
                 let w = i as f32 * 0.31;
-                assert_eq!(level_with_hysteresis(prev, w, 0.25, 12), level_with_hysteresis(prev, w, 0.25, 12));
+                assert_eq!(
+                    level_with_hysteresis(prev, w, 0.25, 12),
+                    level_with_hysteresis(prev, w, 0.25, 12)
+                );
                 assert!(level_with_hysteresis(prev, w, 0.25, 12) <= 12);
             }
         }
@@ -7595,7 +8706,11 @@ mod pop_score_tests {
 
     #[test]
     fn order_independent() {
-        let (p, c, a) = ([1u32, 4, 6, 2, 9], [2u32, 4, 3, 2, 8], [5.0f32, 7.0, 11.0, 13.0, 17.0]);
+        let (p, c, a) = (
+            [1u32, 4, 6, 2, 9],
+            [2u32, 4, 3, 2, 8],
+            [5.0f32, 7.0, 11.0, 13.0, 17.0],
+        );
         let base = pop_score(&p, &c, &a);
         let idx = [3usize, 0, 4, 2, 1];
         let pp: Vec<u32> = idx.iter().map(|&i| p[i]).collect();
@@ -7607,7 +8722,10 @@ mod pop_score_tests {
 
     #[test]
     fn ignores_bad_areas_and_length_mismatch() {
-        assert_eq!(pop_score(&[1, 1, 1], &[2, 2, 2], &[f32::NAN, -4.0, 3.0]), 3.0);
+        assert_eq!(
+            pop_score(&[1, 1, 1], &[2, 2, 2], &[f32::NAN, -4.0, 3.0]),
+            3.0
+        );
         assert_eq!(pop_score(&[1, 1, 1], &[2, 2], &[1.0, 1.0, 1.0]), 2.0);
     }
 }
@@ -7673,7 +8791,11 @@ mod budget_v2_tests {
             if q <= QUAD_BUDGET * 1.2 && q >= QUAD_BUDGET * 0.6 && i > 0 {
                 return i;
             }
-            s = if v2 { next_lod_scale_v2(s, q, 0.0, &P) } else { next_lod_scale(s, q) };
+            s = if v2 {
+                next_lod_scale_v2(s, q, 0.0, &P)
+            } else {
+                next_lod_scale(s, q)
+            };
         }
         300
     }
@@ -7689,8 +8811,19 @@ mod budget_v2_tests {
     #[test]
     fn per_frame_ratio_is_limited() {
         for (q, ms) in [(1e12, 0.0f32), (0.0, 0.0), (5e6, 0.0), (1.0, 1000.0)] {
-            let n = next_lod_scale_v2(10.0, q, ms, &BudgetParams { gpu_ms_budget: 8.0, ..P });
-            assert!(n <= 10.0 * P.max_coarsen + 1e-4 && n >= 10.0 * P.max_refine - 1e-4, "q {q}: {n}");
+            let n = next_lod_scale_v2(
+                10.0,
+                q,
+                ms,
+                &BudgetParams {
+                    gpu_ms_budget: 8.0,
+                    ..P
+                },
+            );
+            assert!(
+                n <= 10.0 * P.max_coarsen + 1e-4 && n >= 10.0 * P.max_refine - 1e-4,
+                "q {q}: {n}"
+            );
         }
     }
 
@@ -7708,10 +8841,16 @@ mod budget_v2_tests {
 
     #[test]
     fn gpu_time_over_budget_coarsens_even_with_few_quads() {
-        let p = BudgetParams { gpu_ms_budget: 8.0, ..P };
+        let p = BudgetParams {
+            gpu_ms_budget: 8.0,
+            ..P
+        };
         assert!(next_lod_scale_v2(5.0, QUAD_BUDGET * 0.5, 16.0, &p) > 5.0);
         assert!(next_lod_scale_v2(5.0, QUAD_BUDGET * 0.5, 0.0, &p) < 5.0);
-        assert!(next_lod_scale_v2(5.0, QUAD_BUDGET * 0.5, 16.0, &P) < 5.0, "gpu term off when budget is 0");
+        assert!(
+            next_lod_scale_v2(5.0, QUAD_BUDGET * 0.5, 16.0, &P) < 5.0,
+            "gpu term off when budget is 0"
+        );
     }
 
     #[test]
@@ -7739,7 +8878,13 @@ mod list_pack_tests {
             let top = (1u64 << depth) - 1;
             for &pid in &[0u32, 1, 0x3FF_FFFF, 123_456] {
                 for &(tx, ty) in &[(0, 0), (top, 0), (0, top), (top, top), (top / 3, top / 5)] {
-                    let e = ListEntry { pid, edges: [0, 5, 10, 15], depth, tx, ty };
+                    let e = ListEntry {
+                        pid,
+                        edges: [0, 5, 10, 15],
+                        depth,
+                        tx,
+                        ty,
+                    };
                     assert_eq!(unpack_list_entry(pack_list_entry(&e)), e, "depth {depth}");
                 }
             }
@@ -7748,7 +8893,13 @@ mod list_pack_tests {
 
     #[test]
     fn high_parts_round_trip() {
-        let e = ListEntry { pid: 7, edges: [15; 4], depth: 40, tx: (255u64 << 32) | 0xFFFF_FFFF, ty: (170u64 << 32) | 12345 };
+        let e = ListEntry {
+            pid: 7,
+            edges: [15; 4],
+            depth: 40,
+            tx: (255u64 << 32) | 0xFFFF_FFFF,
+            ty: (170u64 << 32) | 12345,
+        };
         assert_eq!(unpack_list_entry(pack_list_entry(&e)), e);
     }
 
@@ -7763,10 +8914,23 @@ mod list_pack_tests {
     fn wgsl_sources_keep_the_documented_shifts() {
         let cull = include_str!("cull.wgsl");
         let rend = include_str!("shader.wgsl");
-        for t in ["<< 26u", "(d << 16u)", "<< 22u", "<< 27u", "(e1 << 4u)", "(e3 << 12u)"] {
+        for t in [
+            "<< 26u",
+            "(d << 16u)",
+            "<< 22u",
+            "<< 27u",
+            "(e1 << 4u)",
+            "(e3 << 12u)",
+        ] {
             assert!(cull.contains(t), "cull.wgsl lost `{t}`");
         }
-        for t in [">> 26u", ">> 16u) & 63u", ">> 22u) & 31u", ">> 27u", "0x3FFFFFFu"] {
+        for t in [
+            ">> 26u",
+            ">> 16u) & 63u",
+            ">> 22u) & 31u",
+            ">> 27u",
+            "0x3FFFFFFu",
+        ] {
             assert!(rend.contains(t), "shader.wgsl lost `{t}`");
         }
     }
@@ -7850,7 +9014,10 @@ mod brush_border_tests {
         for k in 1..d {
             for &(tx, ty) in &[(k, 0), (k, d), (0, k), (d, k)] {
                 for (x, y) in smooth_taps(tx, ty, d) {
-                    assert!((x == 0 || x == d) && tx == x || (y == 0 || y == d) && ty == y, "tap ({x},{y}) left the edge of ({tx},{ty})");
+                    assert!(
+                        (x == 0 || x == d) && tx == x || (y == 0 || y == d) && ty == y,
+                        "tap ({x},{y}) left the edge of ({tx},{ty})"
+                    );
                     assert!(x == tx || y == ty);
                 }
             }
@@ -7885,7 +9052,11 @@ mod brush_border_tests {
     #[test]
     fn brush_shader_keeps_the_border_rule() {
         let b = include_str!("brush.wgsl");
-        assert!(b.contains("on_x && on_y") && b.contains("else if (on_y)") && b.contains("else if (on_x)"));
+        assert!(
+            b.contains("on_x && on_y")
+                && b.contains("else if (on_y)")
+                && b.contains("else if (on_x)")
+        );
     }
 }
 
@@ -7933,7 +9104,12 @@ mod camera_tests {
     use super::*;
 
     fn cam(yaw: f32, pitch: f32, dist: f64) -> Camera {
-        Camera { target: Vec3::ZERO, yaw, pitch, dist }
+        Camera {
+            target: Vec3::ZERO,
+            yaw,
+            pitch,
+            dist,
+        }
     }
 
     #[test]
@@ -7946,7 +9122,10 @@ mod camera_tests {
                 let f = -c.dir();
                 assert!(r.is_finite() && u.is_finite(), "pitch {pitch}");
                 assert!((r.length() - 1.0).abs() < 1e-4 && (u.length() - 1.0).abs() < 1e-4);
-                assert!(r.dot(u).abs() < 1e-3 && r.dot(f).abs() < 1e-3 && u.dot(f).abs() < 1e-3, "pitch {pitch}");
+                assert!(
+                    r.dot(u).abs() < 1e-3 && r.dot(f).abs() < 1e-3 && u.dot(f).abs() < 1e-3,
+                    "pitch {pitch}"
+                );
             }
         }
     }
@@ -7984,13 +9163,19 @@ mod origin_tests {
         }
         let exact = shift.as_dvec3() * 10_000.0;
         assert!((o - exact).length() < 1e-9);
-        assert!((f.as_dvec3() - exact).length() > 1e-6, "f32 sum should drift");
+        assert!(
+            (f.as_dvec3() - exact).length() > 1e-6,
+            "f32 sum should drift"
+        );
     }
 
     #[test]
     fn opposite_shifts_cancel() {
         let s = Vec3::new(3.7, 1.1, -9.9);
-        assert_eq!(accumulate_origin(accumulate_origin(glam::DVec3::ZERO, s), -s), glam::DVec3::ZERO);
+        assert_eq!(
+            accumulate_origin(accumulate_origin(glam::DVec3::ZERO, s), -s),
+            glam::DVec3::ZERO
+        );
     }
 }
 
@@ -8001,7 +9186,11 @@ mod tile_size_tests {
     #[test]
     fn matches_old_formula() {
         for d in [1u32, 2, 3, 7, 8, 63, 128, 255, 256, 257] {
-            assert_eq!(tile_bytes(d), (((d + 1) * (d + 1) + 1) / 2 * 4) as u64, "d {d}");
+            assert_eq!(
+                tile_bytes(d),
+                (((d + 1) * (d + 1) + 1) / 2 * 4) as u64,
+                "d {d}"
+            );
         }
     }
 
@@ -8049,7 +9238,11 @@ mod name_tests {
             if line.trim_start().starts_with("//") {
                 continue;
             }
-            assert!(!line.to_lowercase().contains(&old), "line {}: old product name", i + 1);
+            assert!(
+                !line.to_lowercase().contains(&old),
+                "line {}: old product name",
+                i + 1
+            );
         }
     }
 }
@@ -8073,7 +9266,10 @@ mod layout_tests {
                 let ty = ty.trim();
                 let floats = if ty == "[[f32; 4]; 4]" {
                     16
-                } else if let Some(n) = ty.strip_prefix("[[f32; 4]; ").and_then(|t| t.strip_suffix(']')) {
+                } else if let Some(n) = ty
+                    .strip_prefix("[[f32; 4]; ")
+                    .and_then(|t| t.strip_suffix(']'))
+                {
                     4 * n.parse::<usize>().unwrap()
                 } else if ty == "[f32; 4]" {
                     4
@@ -8096,7 +9292,10 @@ mod layout_tests {
                     16
                 } else if ty == "vec4<f32>" {
                     4
-                } else if let Some(n) = ty.strip_prefix("array<vec4<f32>, ").and_then(|t| t.strip_suffix('>')) {
+                } else if let Some(n) = ty
+                    .strip_prefix("array<vec4<f32>, ")
+                    .and_then(|t| t.strip_suffix('>'))
+                {
                     4 * n.parse::<usize>().unwrap()
                 } else {
                     panic!("unhandled WGSL type {ty}")
@@ -8132,7 +9331,10 @@ mod layout_tests {
         assert_eq!(wgsl_const(cull, "NL"), NL, "NL");
         assert_eq!(wgsl_const(cull, "STAT"), STAT_BASE, "STAT");
         assert!(ARGS_U32 >= NL * 5, "args too small for {NL} levels");
-        assert!(ARGS_U32 >= STAT_BASE + 6, "args too small for 6 stat counters");
+        assert!(
+            ARGS_U32 >= STAT_BASE + 6,
+            "args too small for 6 stat counters"
+        );
         assert!(STAT_BASE >= NL * 5, "stats overlap draw args");
     }
 }
@@ -8150,7 +9352,11 @@ mod node_queue_tests {
                 assert_eq!(unpack_node(pack_node(&n)), n, "depth {depth}");
             }
         }
-        let n = CullNode { d: 40, tx: (0xFFFFu64 << 32) | 0xFFFF_FFFF, ty: (0x1234u64 << 32) | 99 };
+        let n = CullNode {
+            d: 40,
+            tx: (0xFFFFu64 << 32) | 0xFFFF_FFFF,
+            ty: (0x1234u64 << 32) | 99,
+        };
         assert_eq!(unpack_node(pack_node(&n)), n);
     }
 
@@ -8162,7 +9368,11 @@ mod node_queue_tests {
                 let n = CullNode { d: depth, tx, ty };
                 let kids = node_children_packed(pack_node(&n));
                 for (i, k) in kids.iter().enumerate() {
-                    let want = CullNode { d: depth + 1, tx: tx * 2 + (i as u64 & 1), ty: ty * 2 + (i as u64 >> 1) };
+                    let want = CullNode {
+                        d: depth + 1,
+                        tx: tx * 2 + (i as u64 & 1),
+                        ty: ty * 2 + (i as u64 >> 1),
+                    };
                     assert_eq!(unpack_node(*k), want, "depth {depth} child {i}");
                 }
             }
@@ -8188,7 +9398,13 @@ mod node_queue_tests {
     #[test]
     fn wgsl_stack_push_keeps_the_documented_shifts() {
         let cull = include_str!("cull.wgsl");
-        for t in ["txl << 1u", "(txh << 1u) | (txl >> 31u)", "cxh | (cyh << 16u)", "node.w & 0xFFFFu", "node.w >> 16u"] {
+        for t in [
+            "txl << 1u",
+            "(txh << 1u) | (txl >> 31u)",
+            "cxh | (cyh << 16u)",
+            "node.w & 0xFFFFu",
+            "node.w >> 16u",
+        ] {
             assert!(cull.contains(t), "cull.wgsl lost `{t}`");
         }
     }
@@ -8204,7 +9420,12 @@ mod cull_model_tests {
 
     fn kids(n: &CullNode) -> [CullNode; 4] {
         let c = node_children_packed(pack_node(n));
-        [unpack_node(c[0]), unpack_node(c[1]), unpack_node(c[2]), unpack_node(c[3])]
+        [
+            unpack_node(c[0]),
+            unpack_node(c[1]),
+            unpack_node(c[2]),
+            unpack_node(c[3]),
+        ]
     }
 
     fn tile(pid: u32, n: &CullNode) -> Tile {
@@ -8229,9 +9450,17 @@ mod cull_model_tests {
     }
 
     /// Round-based expansion: one round per depth, nodes that do not fit in the next buffer are emitted, leftovers after the last round too.
-    fn queue(pids: &[u32], split: &dyn Fn(u32, &CullNode) -> bool, cap: usize, rounds: u32) -> Vec<Tile> {
+    fn queue(
+        pids: &[u32],
+        split: &dyn Fn(u32, &CullNode) -> bool,
+        cap: usize,
+        rounds: u32,
+    ) -> Vec<Tile> {
         let mut out = Vec::new();
-        let mut cur: Vec<(u32, CullNode)> = pids.iter().map(|&p| (p, CullNode { d: 0, tx: 0, ty: 0 })).collect();
+        let mut cur: Vec<(u32, CullNode)> = pids
+            .iter()
+            .map(|&p| (p, CullNode { d: 0, tx: 0, ty: 0 }))
+            .collect();
         for _ in 0..rounds {
             let mut next = Vec::new();
             for (pid, n) in cur {
@@ -8255,7 +9484,10 @@ mod cull_model_tests {
     }
 
     fn hash_split(pid: u32, n: &CullNode) -> bool {
-        let h = (pid as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ n.tx.wrapping_mul(0xC2B2_AE3D_27D4_EB4F) ^ n.ty.wrapping_mul(0x1656_67B1_9E37_79F9) ^ n.d as u64;
+        let h = (pid as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            ^ n.tx.wrapping_mul(0xC2B2_AE3D_27D4_EB4F)
+            ^ n.ty.wrapping_mul(0x1656_67B1_9E37_79F9)
+            ^ n.d as u64;
         n.d < 8 && (n.d < 2 || (h >> 7) % 3 != 0)
     }
 
@@ -8288,12 +9520,22 @@ mod cull_model_tests {
             for cap in [4usize, 8, 16, 100] {
                 let q = queue(&pids, split, cap, 25);
                 assert_eq!(covered(&q, pids.len(), 12), 4u128.pow(12), "cap {cap}");
-                assert!(q.len() <= full.len(), "overflow may only coarsen, cap {cap}");
+                assert!(
+                    q.len() <= full.len(),
+                    "overflow may only coarsen, cap {cap}"
+                );
             }
             for rounds in [1u32, 3, 6] {
                 let q = queue(&pids, split, usize::MAX, rounds);
-                assert_eq!(covered(&q, pids.len(), 12), 4u128.pow(12), "rounds {rounds}");
-                assert!(q.iter().all(|t| t.1 <= rounds), "rounds {rounds} bound the depth");
+                assert_eq!(
+                    covered(&q, pids.len(), 12),
+                    4u128.pow(12),
+                    "rounds {rounds}"
+                );
+                assert!(
+                    q.iter().all(|t| t.1 <= rounds),
+                    "rounds {rounds} bound the depth"
+                );
             }
             let d = dfs(&pids, split, 4);
             assert_eq!(covered(&d, pids.len(), 12), 4u128.pow(12), "tiny dfs stack");
@@ -8323,12 +9565,24 @@ mod queue_wiring_tests {
 
     #[test]
     fn phase2_sizes_cover_zero_and_large_patch_counts() {
-        assert_eq!(phase2_sizes(0, 0, true), (16, 16), "empty mesh keeps valid non-zero buffers");
-        assert_eq!(phase2_sizes(1_000_000, 1 << 20, false), (16, 16), "disabled costs nothing");
+        assert_eq!(
+            phase2_sizes(0, 0, true),
+            (16, 16),
+            "empty mesh keeps valid non-zero buffers"
+        );
+        assert_eq!(
+            phase2_sizes(1_000_000, 1 << 20, false),
+            (16, 16),
+            "disabled costs nothing"
+        );
         let (l, r) = phase2_sizes(0, LIST_CAP, true);
         assert_eq!((l, r), (NL as u64 * LIST_CAP as u64 * 16, 16));
         let (l, r) = phase2_sizes(u32::MAX, u32::MAX, true);
-        assert_eq!(l, NL as u64 * u32::MAX as u64 * 16, "no u32 overflow for huge counts");
+        assert_eq!(
+            l,
+            NL as u64 * u32::MAX as u64 * 16,
+            "no u32 overflow for huge counts"
+        );
         assert_eq!(r, u32::MAX as u64 * 4);
     }
 
@@ -8345,15 +9599,55 @@ mod queue_wiring_tests {
             }
         }
         assert_eq!(PageEntry::unpack(NO_TILE), None);
-        assert_eq!(PageEntry { slot: 0, level: 3, flags: 0 }.res(), 256);
-        assert_eq!(PageEntry { slot: 0, level: 0, flags: 0 }.res(), 32);
+        assert_eq!(
+            PageEntry {
+                slot: 0,
+                level: 3,
+                flags: 0
+            }
+            .res(),
+            256
+        );
+        assert_eq!(
+            PageEntry {
+                slot: 0,
+                level: 0,
+                flags: 0
+            }
+            .res(),
+            32
+        );
     }
 
     #[test]
     fn page_entry_rejects_overflowing_fields() {
-        assert_eq!(PageEntry { slot: PAGE_SLOT_MAX + 1, level: 0, flags: 0 }.pack(), None);
-        assert_eq!(PageEntry { slot: 0, level: 8, flags: 0 }.pack(), None);
-        assert_eq!(PageEntry { slot: 0, level: 0, flags: 32 }.pack(), None);
+        assert_eq!(
+            PageEntry {
+                slot: PAGE_SLOT_MAX + 1,
+                level: 0,
+                flags: 0
+            }
+            .pack(),
+            None
+        );
+        assert_eq!(
+            PageEntry {
+                slot: 0,
+                level: 8,
+                flags: 0
+            }
+            .pack(),
+            None
+        );
+        assert_eq!(
+            PageEntry {
+                slot: 0,
+                level: 0,
+                flags: 32
+            }
+            .pack(),
+            None
+        );
     }
 
     #[test]
@@ -8364,11 +9658,17 @@ mod queue_wiring_tests {
         let c256 = pool_capacity(b, 256) as u64;
         let c128 = pool_capacity(b, 128) as u64;
         let c32 = pool_capacity(b, 32) as u64;
-        assert!(c128 > 3 * c256 && c128 < 5 * c256, "halving the resolution gives about 4x tiles ((d+1)^2 texels)");
+        assert!(
+            c128 > 3 * c256 && c128 < 5 * c256,
+            "halving the resolution gives about 4x tiles ((d+1)^2 texels)"
+        );
         assert!(c32 > 50 * c256);
         assert_eq!(pool_capacity(u64::MAX, 32), u32::MAX);
         assert_eq!(mix_bytes(&[]), 0);
-        assert_eq!(mix_bytes(&[(256, 2), (128, 4)]), 2 * tile_bytes(256) + 4 * tile_bytes(128));
+        assert_eq!(
+            mix_bytes(&[(256, 2), (128, 4)]),
+            2 * tile_bytes(256) + 4 * tile_bytes(128)
+        );
         assert!(mix_bytes(&[(256, 1)]) <= b);
     }
 
@@ -8408,13 +9708,25 @@ mod queue_wiring_tests {
         l.touch(7, 10);
         l.touch(3, 5);
         l.touch(9, 5);
-        assert_eq!(l.evict_candidates(2), vec![3, 9], "oldest first, ties by index");
+        assert_eq!(
+            l.evict_candidates(2),
+            vec![3, 9],
+            "oldest first, ties by index"
+        );
         l.touch(3, 20);
         assert_eq!(l.evict_candidates(3), vec![9, 7, 3], "touch refreshes");
         l.touch(3, 1);
-        assert_eq!(l.evict_candidates(3), vec![9, 7, 3], "touch never makes a tile older");
+        assert_eq!(
+            l.evict_candidates(3),
+            vec![9, 7, 3],
+            "touch never makes a tile older"
+        );
         l.set_pinned(9, true);
-        assert_eq!(l.evict_candidates(3), vec![7, 3], "pinned tiles are never candidates");
+        assert_eq!(
+            l.evict_candidates(3),
+            vec![7, 3],
+            "pinned tiles are never candidates"
+        );
         l.set_pinned(7, true);
         l.set_pinned(3, true);
         assert!(l.evict_candidates(3).is_empty());
@@ -8433,7 +9745,10 @@ mod queue_wiring_tests {
             let c = vp * w.extend(1.0);
             let (nx, ny, d) = (c.x / c.w, c.y / c.w, c.z / c.w);
             let back = unproject_depth(vp, nx, ny, d).unwrap();
-            assert!((back - w).length() <= 1e-3 * z.max(1.0), "z={z}: {back:?} vs {w:?}");
+            assert!(
+                (back - w).length() <= 1e-3 * z.max(1.0),
+                "z={z}: {back:?} vs {w:?}"
+            );
         }
         assert_eq!(unproject_depth(vp, 0.0, 0.0, 0.0), None);
         assert_eq!(unproject_depth(vp, 0.0, 0.0, -1.0), None);
@@ -8441,16 +9756,44 @@ mod queue_wiring_tests {
 
     #[test]
     fn pick_id_roundtrips_extremes_and_none_is_distinct() {
-        let max = PickId { pid: (1 << 26) - 1, level: 24, tx: (1 << 24) - 1, ty: (1 << 24) - 1, u8_: 255, v8: 255 };
+        let max = PickId {
+            pid: (1 << 26) - 1,
+            level: 24,
+            tx: (1 << 24) - 1,
+            ty: (1 << 24) - 1,
+            u8_: 255,
+            v8: 255,
+        };
         let w = max.pack().unwrap();
         assert_ne!(w[0], u32::MAX, "no real record may look like PICK_NONE");
         assert_eq!(PickId::unpack(w), Some(max));
-        let zero = PickId { pid: 0, level: 0, tx: 0, ty: 0, u8_: 0, v8: 0 };
+        let zero = PickId {
+            pid: 0,
+            level: 0,
+            tx: 0,
+            ty: 0,
+            u8_: 0,
+            v8: 0,
+        };
         assert_eq!(PickId::unpack(zero.pack().unwrap()), Some(zero));
         assert_eq!(PickId::unpack(PICK_NONE), None);
-        assert_eq!(PickId { pid: 1 << 26, ..zero }.pack(), None);
+        assert_eq!(
+            PickId {
+                pid: 1 << 26,
+                ..zero
+            }
+            .pack(),
+            None
+        );
         assert_eq!(PickId { level: 25, ..zero }.pack(), None);
-        assert_eq!(PickId { tx: 1 << 24, ..zero }.pack(), None);
+        assert_eq!(
+            PickId {
+                tx: 1 << 24,
+                ..zero
+            }
+            .pack(),
+            None
+        );
         assert_eq!(PickId { v8: 256, ..zero }.pack(), None);
     }
 
@@ -8473,10 +9816,17 @@ mod queue_wiring_tests {
         b.mark_rect(5, 5, 5, 5);
         assert_eq!(b.iter().collect::<Vec<_>>(), vec![(0, 0)]);
         b.mark_rect(15, 15, 16, 16);
-        assert_eq!(b.count(), 4, "rect across block edges touches 2x2 blocks (one already set)");
+        assert_eq!(
+            b.count(),
+            4,
+            "rect across block edges touches 2x2 blocks (one already set)"
+        );
         let mut c = DirtyBlocks::new(256);
         c.mark_rect(250, 250, 9999, 9999);
-        assert_eq!(c.iter().collect::<Vec<_>>(), vec![(15, 15), (16, 15), (15, 16), (16, 16)]);
+        assert_eq!(
+            c.iter().collect::<Vec<_>>(),
+            vec![(15, 15), (16, 15), (15, 16), (16, 16)]
+        );
         c.mark_rect(300, 0, 400, 5);
         c.mark_rect(10, 10, 3, 3);
         assert_eq!(c.count(), 4, "outside or inverted rects mark nothing");
@@ -8503,13 +9853,23 @@ mod queue_wiring_tests {
                 }
             }
         }
-        assert!(spans.iter().all(|&(o, n)| n > 0 && o + n <= tile_words), "spans stay in the tile");
-        assert!(spans.windows(2).all(|w| w[0].0 + w[0].1 < w[1].0), "sorted and merged");
+        assert!(
+            spans.iter().all(|&(o, n)| n > 0 && o + n <= tile_words),
+            "spans stay in the tile"
+        );
+        assert!(
+            spans.windows(2).all(|w| w[0].0 + w[0].1 < w[1].0),
+            "sorted and merged"
+        );
         let total: u32 = spans.iter().map(|x| x.1).sum();
         assert!(total <= tile_words);
         let mut all = DirtyBlocks::new(d);
         all.mark_rect(0, 0, d, d);
-        assert_eq!(dirty_word_spans(&all), vec![(0, tile_words)], "everything dirty merges to the whole tile");
+        assert_eq!(
+            dirty_word_spans(&all),
+            vec![(0, tile_words)],
+            "everything dirty merges to the whole tile"
+        );
     }
 
     #[test]
@@ -8519,7 +9879,10 @@ mod queue_wiring_tests {
         b.mark_rect(0, 1, 0, 1);
         let spans = dirty_word_spans(&b);
         let first = 33 / 2;
-        assert!(spans.iter().any(|&(o, n)| o <= first && first < o + n), "word holding texel (0,1) is covered");
+        assert!(
+            spans.iter().any(|&(o, n)| o <= first && first < o + n),
+            "word holding texel (0,1) is covered"
+        );
     }
 
     #[test]
@@ -8549,10 +9912,18 @@ mod queue_wiring_tests {
     fn journal_book_refuses_a_stroke_larger_than_the_budget() {
         let mut j = JournalBook::new(64);
         assert!(j.add(1, vec![(0, 10)]).is_some());
-        assert_eq!(j.add(2, vec![(0, 10)]), None, "40 + 40 bytes in one stroke exceeds 64");
+        assert_eq!(
+            j.add(2, vec![(0, 10)]),
+            None,
+            "40 + 40 bytes in one stroke exceeds 64"
+        );
         assert_eq!(j.stroke.len(), 1, "refused add records nothing");
         let mut k = JournalBook::new(64);
-        assert_eq!(k.add(1, vec![(0, 17)]), None, "single entry bigger than budget");
+        assert_eq!(
+            k.add(1, vec![(0, 17)]),
+            None,
+            "single entry bigger than budget"
+        );
         assert_eq!(JournalBook::new(8).undo(), vec![]);
         let mut e = JournalBook::new(100);
         e.end_stroke();
@@ -8573,10 +9944,18 @@ mod queue_wiring_tests {
     #[test]
     fn queue_bindings_match_the_shader() {
         let cull = include_str!("cull.wgsl");
-        for b in ["@binding(9) var<storage, read> nodes_in", "@binding(10) var<storage, read_write> nodes_out", "@binding(11) var<storage, read_write> qctl", "@binding(12) var<storage, read_write> hz_rej"] {
+        for b in [
+            "@binding(9) var<storage, read> nodes_in",
+            "@binding(10) var<storage, read_write> nodes_out",
+            "@binding(11) var<storage, read_write> qctl",
+            "@binding(12) var<storage, read_write> hz_rej",
+        ] {
             assert!(cull.contains(b), "cull.wgsl lost `{b}`");
         }
-        assert!(cull.contains("const Q_DISPATCH: u32 = 2u;"), "copy offset 8 bytes in record_cull_queue");
+        assert!(
+            cull.contains("const Q_DISPATCH: u32 = 2u;"),
+            "copy offset 8 bytes in record_cull_queue"
+        );
     }
 }
 
@@ -8601,21 +9980,38 @@ mod hiz_model_tests {
     #[test]
     fn hiz_occluded_cases() {
         // reverse-Z: larger value = nearer. Occluder stored at 0.5 means anything with nearest depth < 0.5/1.02 is hidden.
-        assert!(hiz_occluded(0.1, 10.0, 1.0, 0.5), "far sphere behind a near occluder");
-        assert!(!hiz_occluded(0.1, 0.5, 0.1, 0.2), "sphere nearer (0.25) than the stored 0.2 is visible");
+        assert!(
+            hiz_occluded(0.1, 10.0, 1.0, 0.5),
+            "far sphere behind a near occluder"
+        );
+        assert!(
+            !hiz_occluded(0.1, 0.5, 0.1, 0.2),
+            "sphere nearer (0.25) than the stored 0.2 is visible"
+        );
         let near = 0.1;
         let r = 1.0;
         let dist = 10.0;
         let dn = near / (dist - r);
         assert!(!hiz_occluded(near, dist, r, dn), "equal depth is visible");
-        assert!(!hiz_occluded(near, dist, r, dn * 1.01), "inside the 2% slack stays visible");
-        assert!(hiz_occluded(near, dist, r, dn * 1.03), "beyond the slack is occluded");
+        assert!(
+            !hiz_occluded(near, dist, r, dn * 1.01),
+            "inside the 2% slack stays visible"
+        );
+        assert!(
+            hiz_occluded(near, dist, r, dn * 1.03),
+            "beyond the slack is occluded"
+        );
     }
 
     #[test]
     fn wgsl_hiz_block_keeps_the_modelled_math() {
         let cull = include_str!("cull.wgsl");
-        for t in ["ceil(log2(max(max(wpx, hpx), 1.0)))", "clamp(mip, 0, i32(u.cfg2.y) - 1)", "let dn = near / (dist - r);", "dn * 1.02 < hz"] {
+        for t in [
+            "ceil(log2(max(max(wpx, hpx), 1.0)))",
+            "clamp(mip, 0, i32(u.cfg2.y) - 1)",
+            "let dn = near / (dist - r);",
+            "dn * 1.02 < hz",
+        ] {
             assert!(cull.contains(t), "cull.wgsl lost `{t}`");
         }
     }
@@ -8649,14 +10045,33 @@ mod blend_for_tests {
         let (p0, p1) = (v(0.0, 0.0, 0.1), v(1.0, 0.0, -0.05));
         let (n0, n1) = (v(0.1, 0.2, 1.0).normalize(), v(-0.2, 0.1, 1.0).normalize());
         // A: edge p0->p1 along v = 0; B: same edge walked p1->p0, other corners and normals unrelated
-        let a = ([p0, p1, v(1.0, 1.0, 0.3), v(0.0, 1.0, 0.0)], [n0, n1, v(0.0, 0.5, 1.0).normalize(), v(0.3, 0.0, 1.0).normalize()]);
-        let b = ([p1, p0, v(0.0, -1.0, -0.2), v(1.0, -1.0, 0.4)], [n1, n0, v(0.4, -0.2, 1.0).normalize(), v(-0.5, 0.1, 1.0).normalize()]);
+        let a = (
+            [p0, p1, v(1.0, 1.0, 0.3), v(0.0, 1.0, 0.0)],
+            [
+                n0,
+                n1,
+                v(0.0, 0.5, 1.0).normalize(),
+                v(0.3, 0.0, 1.0).normalize(),
+            ],
+        );
+        let b = (
+            [p1, p0, v(0.0, -1.0, -0.2), v(1.0, -1.0, 0.4)],
+            [
+                n1,
+                n0,
+                v(0.4, -0.2, 1.0).normalize(),
+                v(-0.5, 0.1, 1.0).normalize(),
+            ],
+        );
         for low in [false, true] {
             for k in 0..=8 {
                 let t = k as f32 / 8.0;
                 let pa = eval_pos_blend_cpu(&a.0, &a.1, (t, 0.0), blend_for(low));
                 let pb = eval_pos_blend_cpu(&b.0, &b.1, (1.0 - t, 0.0), blend_for(low));
-                assert!((pa - pb).length() < 1e-6, "low={low} t={t}: {pa:?} vs {pb:?}");
+                assert!(
+                    (pa - pb).length() < 1e-6,
+                    "low={low} t={t}: {pa:?} vs {pb:?}"
+                );
             }
         }
     }
@@ -8667,7 +10082,12 @@ mod eval_pos_cpu_tests {
     use super::*;
 
     fn patch() -> ([Vec3; 4], [Vec3; 4]) {
-        let p = [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.2), Vec3::new(1.1, 1.0, 0.5), Vec3::new(0.0, 1.0, 0.1)];
+        let p = [
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(1.0, 0.0, 0.2),
+            Vec3::new(1.1, 1.0, 0.5),
+            Vec3::new(0.0, 1.0, 0.1),
+        ];
         let n = [
             Vec3::new(0.1, 0.0, 1.0).normalize(),
             Vec3::new(-0.2, 0.1, 1.0).normalize(),
@@ -8680,7 +10100,10 @@ mod eval_pos_cpu_tests {
     #[test]
     fn corners_return_corner_positions() {
         let (p, n) = patch();
-        for (i, uv) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)].into_iter().enumerate() {
+        for (i, uv) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+            .into_iter()
+            .enumerate()
+        {
             assert!((eval_pos_cpu(&p, &n, uv) - p[i]).length() < 1e-6);
         }
     }
@@ -8696,7 +10119,9 @@ mod eval_pos_cpu_tests {
         n2[3] = Vec3::new(0.0, 1.0, 0.0);
         for k in 0..=8 {
             let t = k as f32 / 8.0;
-            assert!((eval_pos_cpu(&p, &n, (t, 0.0)) - eval_pos_cpu(&p2, &n2, (t, 0.0))).length() < 1e-6);
+            assert!(
+                (eval_pos_cpu(&p, &n, (t, 0.0)) - eval_pos_cpu(&p2, &n2, (t, 0.0))).length() < 1e-6
+            );
             assert!((eval_nrm_cpu(&n, (t, 0.0)) - eval_nrm_cpu(&n2, (t, 0.0))).length() < 1e-6);
         }
     }
@@ -8705,8 +10130,18 @@ mod eval_pos_cpu_tests {
     fn shared_edge_of_two_patches_agrees() {
         let (p, n) = patch();
         // Neighbour shares edge p[1]-p[2] but traverses it in the opposite direction (its edge v=0 runs p[2] -> p[1]).
-        let q = [p[2], p[1], Vec3::new(2.0, 0.0, 0.3), Vec3::new(2.2, 1.0, 0.4)];
-        let m = [n[2], n[1], Vec3::new(0.0, 0.0, 1.0), Vec3::new(0.1, 0.1, 1.0).normalize()];
+        let q = [
+            p[2],
+            p[1],
+            Vec3::new(2.0, 0.0, 0.3),
+            Vec3::new(2.2, 1.0, 0.4),
+        ];
+        let m = [
+            n[2],
+            n[1],
+            Vec3::new(0.0, 0.0, 1.0),
+            Vec3::new(0.1, 0.1, 1.0).normalize(),
+        ];
         for k in 0..=8 {
             let t = k as f32 / 8.0;
             let a = eval_pos_cpu(&p, &n, (1.0, t));
@@ -8724,7 +10159,13 @@ mod cc_limit_tests {
     fn regular_plane_vertex_stays_and_points_up() {
         let v = Vec3::new(0.3, -0.2, 0.0);
         let e = [Vec3::X, Vec3::Y, -Vec3::X, -Vec3::Y].map(|d| v + d);
-        let f = [Vec3::new(1.0, 1.0, 0.0), Vec3::new(-1.0, 1.0, 0.0), Vec3::new(-1.0, -1.0, 0.0), Vec3::new(1.0, -1.0, 0.0)].map(|d| v + d);
+        let f = [
+            Vec3::new(1.0, 1.0, 0.0),
+            Vec3::new(-1.0, 1.0, 0.0),
+            Vec3::new(-1.0, -1.0, 0.0),
+            Vec3::new(1.0, -1.0, 0.0),
+        ]
+        .map(|d| v + d);
         let (p, n) = cc_limit_vertex(v, &e, &f).unwrap();
         assert!((p - v).length() < 1e-6);
         assert!((n - Vec3::Z).length() < 1e-5, "{n:?}");
@@ -8733,8 +10174,16 @@ mod cc_limit_tests {
     #[test]
     fn cube_corner_limit_is_inside_and_on_the_diagonal() {
         let v = Vec3::splat(1.0);
-        let e = [Vec3::new(-1.0, 1.0, 1.0), Vec3::new(1.0, -1.0, 1.0), Vec3::new(1.0, 1.0, -1.0)];
-        let f = [Vec3::new(-1.0, -1.0, 1.0), Vec3::new(1.0, -1.0, -1.0), Vec3::new(-1.0, 1.0, -1.0)];
+        let e = [
+            Vec3::new(-1.0, 1.0, 1.0),
+            Vec3::new(1.0, -1.0, 1.0),
+            Vec3::new(1.0, 1.0, -1.0),
+        ];
+        let f = [
+            Vec3::new(-1.0, -1.0, 1.0),
+            Vec3::new(1.0, -1.0, -1.0),
+            Vec3::new(-1.0, 1.0, -1.0),
+        ];
         let (p, n) = cc_limit_vertex(v, &e, &f).unwrap();
         assert!(p.length() < v.length());
         assert!((p - Vec3::splat(p.x)).length() < 1e-6);
@@ -8745,8 +10194,18 @@ mod cc_limit_tests {
     #[test]
     fn rotating_the_ring_does_not_change_the_position() {
         let v = Vec3::ZERO;
-        let e = [Vec3::new(1.0, 0.1, 0.0), Vec3::new(0.0, 1.0, 0.3), Vec3::new(-1.0, 0.0, 0.0), Vec3::new(0.0, -1.0, 0.2)];
-        let f = [Vec3::new(1.0, 1.0, 0.1), Vec3::new(-1.0, 1.0, 0.2), Vec3::new(-1.0, -1.0, 0.0), Vec3::new(1.0, -1.0, 0.4)];
+        let e = [
+            Vec3::new(1.0, 0.1, 0.0),
+            Vec3::new(0.0, 1.0, 0.3),
+            Vec3::new(-1.0, 0.0, 0.0),
+            Vec3::new(0.0, -1.0, 0.2),
+        ];
+        let f = [
+            Vec3::new(1.0, 1.0, 0.1),
+            Vec3::new(-1.0, 1.0, 0.2),
+            Vec3::new(-1.0, -1.0, 0.0),
+            Vec3::new(1.0, -1.0, 0.4),
+        ];
         let (p0, _) = cc_limit_vertex(v, &e, &f).unwrap();
         let er = [e[1], e[2], e[3], e[0]];
         let fr = [f[1], f[2], f[3], f[0]];
@@ -8756,7 +10215,9 @@ mod cc_limit_tests {
 
     #[test]
     fn bad_input_is_none() {
-        assert!(cc_limit_vertex(Vec3::ZERO, &[Vec3::X, Vec3::Y], &[Vec3::ONE, Vec3::ONE]).is_none());
+        assert!(
+            cc_limit_vertex(Vec3::ZERO, &[Vec3::X, Vec3::Y], &[Vec3::ONE, Vec3::ONE]).is_none()
+        );
         assert!(cc_limit_vertex(Vec3::ZERO, &[Vec3::X; 3], &[Vec3::ONE; 2]).is_none());
         assert!(cc_limit_vertex(Vec3::ZERO, &[Vec3::ZERO; 4], &[Vec3::ZERO; 4]).is_none());
     }
@@ -8766,7 +10227,10 @@ mod cc_limit_tests {
 mod patch_geom_error_tests {
     use super::*;
 
-    fn sphere_patch(lo: (f32, f32), hi: (f32, f32)) -> ([Vec3; 4], [Vec3; 4], impl Fn((f32, f32)) -> Vec3) {
+    fn sphere_patch(
+        lo: (f32, f32),
+        hi: (f32, f32),
+    ) -> ([Vec3; 4], [Vec3; 4], impl Fn((f32, f32)) -> Vec3) {
         let pt = |u: f32, v: f32| Vec3::new(0.3 + 0.8 * u, -0.4 + 0.8 * v, 1.0).normalize();
         let c = [(lo.0, lo.1), (hi.0, lo.1), (hi.0, hi.1), (lo.0, hi.1)].map(|(u, v)| pt(u, v));
         let r = move |uv: (f32, f32)| pt(lo.0 + (hi.0 - lo.0) * uv.0, lo.1 + (hi.1 - lo.1) * uv.1);
@@ -8851,20 +10315,37 @@ mod joint_score_tests {
     fn feasibility_follows_the_budgets() {
         assert!(joint_score(0.5, 0.0, 99.0, &W).1);
         assert!(!joint_score(0.51, 0.0, 0.0, &W).1);
-        let w = JointWeights { gpu_ms_budget: 8.0, ..W };
+        let w = JointWeights {
+            gpu_ms_budget: 8.0,
+            ..W
+        };
         assert!(joint_score(0.1, 0.0, 8.0, &w).1);
         assert!(!joint_score(0.1, 0.0, 8.1, &w).1);
     }
 
     #[test]
     fn score_grows_with_each_term_and_bad_input_is_infeasible() {
-        let w = JointWeights { gpu_ms_budget: 8.0, ..W };
+        let w = JointWeights {
+            gpu_ms_budget: 8.0,
+            ..W
+        };
         let base = joint_score(0.2, 10.0, 4.0, &w).0;
         assert!(joint_score(0.3, 10.0, 4.0, &w).0 > base);
         assert!(joint_score(0.2, 20.0, 4.0, &w).0 > base);
         assert!(joint_score(0.2, 10.0, 6.0, &w).0 > base);
         assert_eq!(joint_score(f32::NAN, 0.0, 0.0, &W), (f32::INFINITY, false));
-        assert_eq!(joint_score(0.1, 0.0, 0.0, &JointWeights { err_budget_px: 0.0, ..W }), (f32::INFINITY, false));
+        assert_eq!(
+            joint_score(
+                0.1,
+                0.0,
+                0.0,
+                &JointWeights {
+                    err_budget_px: 0.0,
+                    ..W
+                }
+            ),
+            (f32::INFINITY, false)
+        );
     }
 
     /// Simulated slow camera dolly: the nominal quad load drifts by 1% per frame for 300 frames (x19). Geometric error in px
@@ -8875,7 +10356,11 @@ mod joint_score_tests {
         for f in 0..300 {
             let base = 3.0e7f64 * 1.01f64.powi(f);
             let q = base / (s as f64 * s as f64);
-            let n = if v2 { next_lod_scale_v2(s, q, 0.0, &BudgetParams::DEFAULT) } else { next_lod_scale(s, q) };
+            let n = if v2 {
+                next_lod_scale_v2(s, q, 0.0, &BudgetParams::DEFAULT)
+            } else {
+                next_lod_scale(s, q)
+            };
             let pop = (n / s).ln().abs();
             if f >= 60 {
                 feas.push(joint_score(0.02 * n, pop, 0.0, &W).1);
@@ -8903,7 +10388,9 @@ mod disp_sample_cpu_tests {
 
     fn tile(d: u32) -> Vec<f32> {
         let s = d as usize + 1;
-        (0..s * s).map(|i| ((i * 37 % 11) as f32 - 5.0) * 0.1).collect()
+        (0..s * s)
+            .map(|i| ((i * 37 % 11) as f32 - 5.0) * 0.1)
+            .collect()
     }
 
     #[test]
@@ -9040,7 +10527,10 @@ mod border_mismatch_tests {
     fn bad_input_is_none() {
         let (a, b) = pair();
         assert_eq!(border_mismatch(&a, 3.0, 4, &b, 1.5, 3, D, false), None);
-        assert_eq!(border_mismatch(&a[..10], 3.0, 1, &b, 1.5, 3, D, false), None);
+        assert_eq!(
+            border_mismatch(&a[..10], 3.0, 1, &b, 1.5, 3, D, false),
+            None
+        );
         assert_eq!(border_mismatch(&a, f32::NAN, 1, &b, 1.5, 3, D, false), None);
     }
 }
@@ -9088,7 +10578,10 @@ mod reconcile_border_tests {
     #[test]
     fn returned_max_is_exact_and_equal_scales_never_grow_it() {
         let (mut a, mut b) = tiles();
-        let before = (a.iter().fold(0.0f32, |m, v| m.max(v.abs())), b.iter().fold(0.0f32, |m, v| m.max(v.abs())));
+        let before = (
+            a.iter().fold(0.0f32, |m, v| m.max(v.abs())),
+            b.iter().fold(0.0f32, |m, v| m.max(v.abs())),
+        );
         let (ma, mb) = reconcile_border(&mut a, 2.0, 0, &mut b, 2.0, 2, D, false).unwrap();
         assert_eq!(ma, a.iter().fold(0.0f32, |m, v| m.max(v.abs())));
         assert_eq!(mb, b.iter().fold(0.0f32, |m, v| m.max(v.abs())));
@@ -9170,7 +10663,14 @@ mod self_info_tests {
     use super::*;
 
     fn info() -> PatchSelfInfo {
-        PatchSelfInfo { geom_err: 0.125, disp_max: 3.5, curvature: 0.75, uncertainty: 200, tile_state: 2, age_frames: 1234 }
+        PatchSelfInfo {
+            geom_err: 0.125,
+            disp_max: 3.5,
+            curvature: 0.75,
+            uncertainty: 200,
+            tile_state: 2,
+            age_frames: 1234,
+        }
     }
 
     #[test]
@@ -9181,16 +10681,28 @@ mod self_info_tests {
 
     #[test]
     fn round_trip_is_within_f16_precision() {
-        let i = PatchSelfInfo { geom_err: 0.1234, disp_max: 17.3, curvature: 0.0371, ..info() };
+        let i = PatchSelfInfo {
+            geom_err: 0.1234,
+            disp_max: 17.3,
+            curvature: 0.0371,
+            ..info()
+        };
         let o = unpack_self_info(&pack_self_info(&i));
-        for (a, b) in [(i.geom_err, o.geom_err), (i.disp_max, o.disp_max), (i.curvature, o.curvature)] {
+        for (a, b) in [
+            (i.geom_err, o.geom_err),
+            (i.disp_max, o.disp_max),
+            (i.curvature, o.curvature),
+        ] {
             assert!((a - b).abs() <= a * 1.0e-3 + 1e-6, "{a} {b}");
         }
     }
 
     #[test]
     fn age_saturates_and_reserved_word_is_zero() {
-        let mut i = PatchSelfInfo { age_frames: u16::MAX - 1, ..info() };
+        let mut i = PatchSelfInfo {
+            age_frames: u16::MAX - 1,
+            ..info()
+        };
         age_self_info(&mut i);
         age_self_info(&mut i);
         assert_eq!(i.age_frames, u16::MAX);
@@ -9201,7 +10713,13 @@ mod self_info_tests {
 
     #[test]
     fn bad_floats_and_wide_state_are_sanitised() {
-        let i = PatchSelfInfo { geom_err: f32::NAN, disp_max: -4.0, curvature: f32::INFINITY, tile_state: 7, ..info() };
+        let i = PatchSelfInfo {
+            geom_err: f32::NAN,
+            disp_max: -4.0,
+            curvature: f32::INFINITY,
+            tile_state: 7,
+            ..info()
+        };
         let o = unpack_self_info(&pack_self_info(&i));
         assert_eq!(o.geom_err, 0.0);
         assert_eq!(o.disp_max, 0.0);
@@ -9235,7 +10753,10 @@ mod visual_importance_tests {
     fn decreases_with_centre_distance_and_motion() {
         assert!(vi(1e3, 0.5, 1.0, 0.0, 1.0) < vi(1e3, 0.5, 1.0, 0.0, 0.0));
         assert!(vi(1e3, 0.5, 1.0, 64.0, 0.0) < vi(1e3, 0.5, 1.0, 0.0, 0.0));
-        assert!(vi(1e3, 0.5, 1.0, 1e6, 0.0) > 0.0, "motion never removes importance entirely");
+        assert!(
+            vi(1e3, 0.5, 1.0, 1e6, 0.0) > 0.0,
+            "motion never removes importance entirely"
+        );
     }
 
     #[test]
@@ -9256,7 +10777,14 @@ mod residency_tests {
     use super::*;
 
     fn inf(state: u8, dmax: f32) -> PatchSelfInfo {
-        PatchSelfInfo { geom_err: 0.0, disp_max: dmax, curvature: 0.0, uncertainty: 0, tile_state: state, age_frames: 0 }
+        PatchSelfInfo {
+            geom_err: 0.0,
+            disp_max: dmax,
+            curvature: 0.0,
+            uncertainty: 0,
+            tile_state: state,
+            age_frames: 0,
+        }
     }
 
     #[test]
@@ -9271,7 +10799,10 @@ mod residency_tests {
     #[test]
     fn importance_scales_the_value() {
         let infos = [inf(1, 5.0), inf(1, 1.0)];
-        assert_eq!(plan_residency(&infos, &[0.1, 1.0], 10, 10), vec![false, true]);
+        assert_eq!(
+            plan_residency(&infos, &[0.1, 1.0], 10, 10),
+            vec![false, true]
+        );
     }
 
     #[test]
@@ -9287,9 +10818,15 @@ mod residency_tests {
         let k = plan_residency(&infos, &[1.0, 1.0], 1, 100);
         assert_eq!(k, vec![false, true]);
         // Equal value: the lower index wins the single slot.
-        assert_eq!(plan_residency(&infos, &[1.0, 1.0, 1.0], 1, 1), vec![false, true, false]);
+        assert_eq!(
+            plan_residency(&infos, &[1.0, 1.0, 1.0], 1, 1),
+            vec![false, true, false]
+        );
         // A NaN importance counts as value 0, so the finite one wins.
-        assert_eq!(plan_residency(&infos, &[1.0, f32::NAN, 1.0], 1, 1), vec![false, false, true]);
+        assert_eq!(
+            plan_residency(&infos, &[1.0, f32::NAN, 1.0], 1, 1),
+            vec![false, false, true]
+        );
     }
 }
 
@@ -9298,7 +10835,11 @@ mod upload_plan_tests {
     use super::*;
 
     fn it(importance: f32, age: u16, bytes: u64) -> UploadItem {
-        UploadItem { importance, age_frames: age, bytes }
+        UploadItem {
+            importance,
+            age_frames: age,
+            bytes,
+        }
     }
 
     #[test]
@@ -9338,7 +10879,14 @@ mod refine_utility_tests {
     use super::*;
 
     fn inf(err: f32) -> PatchSelfInfo {
-        PatchSelfInfo { geom_err: err, disp_max: 0.0, curvature: 0.0, uncertainty: 0, tile_state: 0, age_frames: 0 }
+        PatchSelfInfo {
+            geom_err: err,
+            disp_max: 0.0,
+            curvature: 0.0,
+            uncertainty: 0,
+            tile_state: 0,
+            age_frames: 0,
+        }
     }
 
     #[test]
@@ -9385,12 +10933,21 @@ mod sage_allocator_tests {
     fn scene(n: usize, seed: u64) -> Vec<SagePatch> {
         let mut s = seed;
         let mut r = move || {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((s >> 33) as f32) / (1u64 << 31) as f32
         };
         (0..n)
             .map(|_| SagePatch {
-                info: PatchSelfInfo { geom_err: 0.05 + 4.0 * r() * r(), disp_max: 0.0, curvature: r(), uncertainty: 0, tile_state: 1, age_frames: 0 },
+                info: PatchSelfInfo {
+                    geom_err: 0.05 + 4.0 * r() * r(),
+                    disp_max: 0.0,
+                    curvature: r(),
+                    uncertainty: 0,
+                    tile_state: 1,
+                    age_frames: 0,
+                },
                 importance: r(),
                 distance: 1.0 + 60.0 * r(),
             })
@@ -9402,8 +10959,14 @@ mod sage_allocator_tests {
         for seed in 1..6 {
             let p = scene(300, seed);
             for budget in [300.0, 1_000.0, 20_000.0, 500_000.0, 5e7] {
-                assert!(levels_quads(&allocate_levels(&p, budget)) <= budget, "alloc seed {seed} budget {budget}");
-                assert!(levels_quads(&distance_lod_levels(&p, budget)) <= budget, "dist seed {seed} budget {budget}");
+                assert!(
+                    levels_quads(&allocate_levels(&p, budget)) <= budget,
+                    "alloc seed {seed} budget {budget}"
+                );
+                assert!(
+                    levels_quads(&distance_lod_levels(&p, budget)) <= budget,
+                    "dist seed {seed} budget {budget}"
+                );
             }
         }
     }
@@ -9415,7 +10978,10 @@ mod sage_allocator_tests {
             for budget in [1_000.0, 20_000.0, 500_000.0, 5e6] {
                 let a = weighted_error(&p, &allocate_levels(&p, budget));
                 let b = weighted_error(&p, &distance_lod_levels(&p, budget));
-                assert!(a <= b + 1e-9, "seed {seed} budget {budget}: alloc {a} > baseline {b}");
+                assert!(
+                    a <= b + 1e-9,
+                    "seed {seed} budget {budget}: alloc {a} > baseline {b}"
+                );
             }
         }
     }
@@ -9428,7 +10994,10 @@ mod sage_allocator_tests {
             for k in 0..40 {
                 let budget = 200.0 * 1.4f64.powi(k);
                 let e = weighted_error(&p, &allocate_levels(&p, budget));
-                assert!(e <= last + 1e-9, "seed {seed} budget {budget}: {e} > {last}");
+                assert!(
+                    e <= last + 1e-9,
+                    "seed {seed} budget {budget}: {e} > {last}"
+                );
                 last = e;
             }
         }
@@ -9436,8 +11005,19 @@ mod sage_allocator_tests {
 
     #[test]
     fn important_patch_gets_at_least_the_level_of_an_unimportant_twin() {
-        let info = PatchSelfInfo { geom_err: 1.0, disp_max: 0.0, curvature: 0.0, uncertainty: 0, tile_state: 1, age_frames: 0 };
-        let twin = |importance| SagePatch { info, importance, distance: 10.0 };
+        let info = PatchSelfInfo {
+            geom_err: 1.0,
+            disp_max: 0.0,
+            curvature: 0.0,
+            uncertainty: 0,
+            tile_state: 1,
+            age_frames: 0,
+        };
+        let twin = |importance| SagePatch {
+            info,
+            importance,
+            distance: 10.0,
+        };
         for budget in [2.0, 10.0, 40.0, 200.0, 3_000.0, 1e6] {
             let l = allocate_levels(&[twin(0.1), twin(1.0)], budget);
             assert!(l[1] >= l[0], "budget {budget}: {l:?}");
@@ -9464,12 +11044,21 @@ mod sage_stable_tests {
     fn base(n: usize) -> Vec<SagePatch> {
         let mut s = 7u64;
         let mut r = move || {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((s >> 33) as f32) / (1u64 << 31) as f32
         };
         (0..n)
             .map(|_| SagePatch {
-                info: PatchSelfInfo { geom_err: 0.05 + 4.0 * r() * r(), disp_max: 0.0, curvature: 0.0, uncertainty: 0, tile_state: 1, age_frames: 0 },
+                info: PatchSelfInfo {
+                    geom_err: 0.05 + 4.0 * r() * r(),
+                    disp_max: 0.0,
+                    curvature: 0.0,
+                    uncertainty: 0,
+                    tile_state: 1,
+                    age_frames: 0,
+                },
                 importance: 0.1 + 0.9 * r(),
                 distance: 1.0 + 60.0 * r(),
             })
@@ -9482,7 +11071,11 @@ mod sage_stable_tests {
             .enumerate()
             .map(|(i, p)| {
                 let ph = i as f32 * 0.37 + t as f32 * 0.05;
-                SagePatch { distance: p.distance * (1.0 + 0.1 * ph.sin()), importance: (p.importance * (1.0 + 0.15 * (ph * 3.1).cos())).clamp(0.0, 1.0), ..*p }
+                SagePatch {
+                    distance: p.distance * (1.0 + 0.1 * ph.sin()),
+                    importance: (p.importance * (1.0 + 0.15 * (ph * 3.1).cos())).clamp(0.0, 1.0),
+                    ..*p
+                }
             })
             .collect()
     }
@@ -9495,7 +11088,10 @@ mod sage_stable_tests {
         let (mut pop_p, mut pop_s, mut err_p, mut err_s) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
         for t in 0..60 {
             let f = frame(&b, t);
-            let areas: Vec<f32> = f.iter().map(|p| 1000.0 / (p.distance * p.distance)).collect();
+            let areas: Vec<f32> = f
+                .iter()
+                .map(|p| 1000.0 / (p.distance * p.distance))
+                .collect();
             let plain = allocate_levels(&f, budget);
             let stab = allocate_levels_stable(&stab_prev, &f, budget, 1);
             assert!(levels_quads(&stab) <= budget, "frame {t}");
@@ -9509,7 +11105,10 @@ mod sage_stable_tests {
             stab_prev = stab;
         }
         assert!(pop_s < pop_p, "pop stable {pop_s} vs plain {pop_p}");
-        assert!(err_s <= err_p * 1.10, "error stable {err_s} vs plain {err_p}");
+        assert!(
+            err_s <= err_p * 1.10,
+            "error stable {err_s} vs plain {err_p}"
+        );
     }
 
     #[test]
@@ -9542,7 +11141,10 @@ mod sage_stable_tests {
         for budget in [100.0, 5_000.0, 80_000.0] {
             assert!(levels_quads(&allocate_levels_stable(&high, &f, budget, 1)) <= budget);
         }
-        assert_eq!(allocate_levels_stable(&[1, 2], &f, 9_000.0, 1), allocate_levels(&f, 9_000.0));
+        assert_eq!(
+            allocate_levels_stable(&[1, 2], &f, 9_000.0, 1),
+            allocate_levels(&f, 9_000.0)
+        );
         assert!(allocate_levels_stable(&[], &[], 10.0, 1).is_empty());
     }
 }
@@ -9552,7 +11154,14 @@ mod effective_err_tests {
     use super::*;
 
     fn inf(err: f32, unc: u8, age: u16) -> PatchSelfInfo {
-        PatchSelfInfo { geom_err: err, disp_max: 0.0, curvature: 0.0, uncertainty: unc, tile_state: 1, age_frames: age }
+        PatchSelfInfo {
+            geom_err: err,
+            disp_max: 0.0,
+            curvature: 0.0,
+            uncertainty: unc,
+            tile_state: 1,
+            age_frames: age,
+        }
     }
 
     #[test]
@@ -9630,7 +11239,12 @@ mod self_info_from_patch_tests {
     use super::*;
 
     fn quad(s: f32) -> [Vec3; 4] {
-        [Vec3::new(0.0, 0.0, 0.0) * s, Vec3::new(1.0, 0.0, 0.0) * s, Vec3::new(1.0, 1.0, 0.0) * s, Vec3::new(0.0, 1.0, 0.0) * s]
+        [
+            Vec3::new(0.0, 0.0, 0.0) * s,
+            Vec3::new(1.0, 0.0, 0.0) * s,
+            Vec3::new(1.0, 1.0, 0.0) * s,
+            Vec3::new(0.0, 1.0, 0.0) * s,
+        ]
     }
 
     fn bent_normals(k: f32) -> [Vec3; 4] {
@@ -9644,31 +11258,55 @@ mod self_info_from_patch_tests {
     fn flat_quad_knows_it_is_flat() {
         let i = self_info_from_patch(&quad(1.0), &[Vec3::Z; 4], 0.25);
         assert!(i.geom_err < 1e-6 && i.curvature < 1e-3, "{i:?}");
-        assert_eq!((i.disp_max, i.uncertainty, i.tile_state, i.age_frames), (0.25, 0, 0, 0));
+        assert_eq!(
+            (i.disp_max, i.uncertainty, i.tile_state, i.age_frames),
+            (0.25, 0, 0, 0)
+        );
     }
 
     #[test]
     fn bent_quad_has_more_error_and_curvature() {
         let flat = self_info_from_patch(&quad(1.0), &[Vec3::Z; 4], 0.0);
-        let (a, b) = (self_info_from_patch(&quad(1.0), &bent_normals(0.3), 0.0), self_info_from_patch(&quad(1.0), &bent_normals(0.8), 0.0));
-        assert!(a.geom_err > flat.geom_err && b.geom_err > a.geom_err, "{flat:?} {a:?} {b:?}");
+        let (a, b) = (
+            self_info_from_patch(&quad(1.0), &bent_normals(0.3), 0.0),
+            self_info_from_patch(&quad(1.0), &bent_normals(0.8), 0.0),
+        );
+        assert!(
+            a.geom_err > flat.geom_err && b.geom_err > a.geom_err,
+            "{flat:?} {a:?} {b:?}"
+        );
         assert!(a.curvature > flat.curvature && b.curvature > a.curvature);
     }
 
     #[test]
     fn scale_invariant() {
         let n = bent_normals(0.5);
-        let (a, b) = (self_info_from_patch(&quad(1.0), &n, 0.0), self_info_from_patch(&quad(37.0), &n, 0.0));
-        assert!((a.geom_err - b.geom_err).abs() < 1e-4 * a.geom_err.max(1e-3), "{a:?} {b:?}");
+        let (a, b) = (
+            self_info_from_patch(&quad(1.0), &n, 0.0),
+            self_info_from_patch(&quad(37.0), &n, 0.0),
+        );
+        assert!(
+            (a.geom_err - b.geom_err).abs() < 1e-4 * a.geom_err.max(1e-3),
+            "{a:?} {b:?}"
+        );
         assert!((a.curvature - b.curvature).abs() < 1e-6);
     }
 
     #[test]
     fn degenerate_input_never_gives_nan() {
         let z = [Vec3::ZERO; 4];
-        for (p, n) in [(z, [Vec3::ZERO; 4]), (quad(1.0), [Vec3::ZERO; 4]), (z, [Vec3::Z; 4]), (quad(f32::MAX), [Vec3::Z; 4]), ([Vec3::splat(f32::NAN); 4], [Vec3::Z; 4])] {
+        for (p, n) in [
+            (z, [Vec3::ZERO; 4]),
+            (quad(1.0), [Vec3::ZERO; 4]),
+            (z, [Vec3::Z; 4]),
+            (quad(f32::MAX), [Vec3::Z; 4]),
+            ([Vec3::splat(f32::NAN); 4], [Vec3::Z; 4]),
+        ] {
             let i = self_info_from_patch(&p, &n, f32::NAN);
-            assert!(i.geom_err.is_finite() && i.curvature.is_finite() && i.disp_max == 0.0, "{i:?}");
+            assert!(
+                i.geom_err.is_finite() && i.curvature.is_finite() && i.disp_max == 0.0,
+                "{i:?}"
+            );
         }
     }
 }
@@ -9680,12 +11318,21 @@ mod sage_scale_tests {
     fn big(n: usize) -> Vec<SagePatch> {
         let mut s = 99u64;
         let mut r = move || {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((s >> 33) as f32) / (1u64 << 31) as f32
         };
         (0..n)
             .map(|_| SagePatch {
-                info: PatchSelfInfo { geom_err: 0.05 + 4.0 * r() * r(), disp_max: 0.0, curvature: 0.0, uncertainty: 0, tile_state: 1, age_frames: 0 },
+                info: PatchSelfInfo {
+                    geom_err: 0.05 + 4.0 * r() * r(),
+                    disp_max: 0.0,
+                    curvature: 0.0,
+                    uncertainty: 0,
+                    tile_state: 1,
+                    age_frames: 0,
+                },
                 importance: r(),
                 distance: 1.0 + 100.0 * r(),
             })
@@ -9701,7 +11348,9 @@ mod sage_scale_tests {
         let b = distance_lod_levels(&p, budget);
         let s = allocate_levels_stable(&a, &p, budget, 1);
         let el = t.elapsed().as_secs_f32();
-        assert!(levels_quads(&a) <= budget && levels_quads(&b) <= budget && levels_quads(&s) <= budget);
+        assert!(
+            levels_quads(&a) <= budget && levels_quads(&b) <= budget && levels_quads(&s) <= budget
+        );
         assert!(weighted_error(&p, &a) <= weighted_error(&p, &b));
         assert!(el < 5.0, "took {el}s");
     }
@@ -9714,7 +11363,9 @@ mod frame_plan_tests {
     fn scene(n: usize, seed: u64, dirty: bool) -> Vec<SagePatch> {
         let mut s = seed;
         let mut r = move || {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((s >> 33) as f32) / (1u64 << 31) as f32
         };
         (0..n)
@@ -9740,8 +11391,17 @@ mod frame_plan_tests {
     fn all_three_budgets_hold() {
         for seed in 1..6 {
             let p = scene(400, seed, false);
-            for (q, m, u) in [(500.0, 0u64, 0u64), (3_000.0, 40_000, 8_000), (60_000.0, 400_000, 80_000), (1e7, 1 << 40, 1 << 40)] {
-                let b = SageBudgets { quads: q, resident_bytes: m, upload_bytes: u };
+            for (q, m, u) in [
+                (500.0, 0u64, 0u64),
+                (3_000.0, 40_000, 8_000),
+                (60_000.0, 400_000, 80_000),
+                (1e7, 1 << 40, 1 << 40),
+            ] {
+                let b = SageBudgets {
+                    quads: q,
+                    resident_bytes: m,
+                    upload_bytes: u,
+                };
                 let plan = plan_frame(&vec![0; 400], &p, 1_000, &b, 2);
                 assert!(levels_quads(&plan.levels) <= q.max(400.0));
                 assert!(plan.resident.iter().filter(|&&k| k).count() as u64 * 1_000 <= m);
@@ -9756,16 +11416,57 @@ mod frame_plan_tests {
     #[test]
     fn zero_budgets_and_empty_input() {
         let p = scene(50, 3, false);
-        let plan = plan_frame(&[], &p, 1_000, &SageBudgets { quads: 0.0, resident_bytes: 0, upload_bytes: 0 }, 1);
-        assert!(plan.levels.iter().all(|&l| l == 0) && plan.resident.iter().all(|&k| !k) && plan.uploads.is_empty());
-        let e = plan_frame(&[], &[], 1_000, &SageBudgets { quads: 10.0, resident_bytes: 10, upload_bytes: 10 }, 1);
-        assert_eq!(e, FramePlan { levels: vec![], resident: vec![], uploads: vec![] });
+        let plan = plan_frame(
+            &[],
+            &p,
+            1_000,
+            &SageBudgets {
+                quads: 0.0,
+                resident_bytes: 0,
+                upload_bytes: 0,
+            },
+            1,
+        );
+        assert!(
+            plan.levels.iter().all(|&l| l == 0)
+                && plan.resident.iter().all(|&k| !k)
+                && plan.uploads.is_empty()
+        );
+        let e = plan_frame(
+            &[],
+            &[],
+            1_000,
+            &SageBudgets {
+                quads: 10.0,
+                resident_bytes: 10,
+                upload_bytes: 10,
+            },
+            1,
+        );
+        assert_eq!(
+            e,
+            FramePlan {
+                levels: vec![],
+                resident: vec![],
+                uploads: vec![]
+            }
+        );
     }
 
     #[test]
     fn dirty_tiles_stay_resident_even_over_budget() {
         let p = scene(100, 5, true);
-        let plan = plan_frame(&[], &p, 1_000, &SageBudgets { quads: 1e4, resident_bytes: 0, upload_bytes: 0 }, 1);
+        let plan = plan_frame(
+            &[],
+            &p,
+            1_000,
+            &SageBudgets {
+                quads: 1e4,
+                resident_bytes: 0,
+                upload_bytes: 0,
+            },
+            1,
+        );
         for i in 0..100 {
             assert_eq!(plan.resident[i], p[i].info.tile_state == 2);
         }
@@ -9774,7 +11475,11 @@ mod frame_plan_tests {
     #[test]
     fn deterministic_and_levels_follow_the_stable_allocator() {
         let p = scene(200, 9, true);
-        let b = SageBudgets { quads: 20_000.0, resident_bytes: 100_000, upload_bytes: 20_000 };
+        let b = SageBudgets {
+            quads: 20_000.0,
+            resident_bytes: 100_000,
+            upload_bytes: 20_000,
+        };
         let prev = allocate_levels(&p, 20_000.0);
         let a = plan_frame(&prev, &p, 1_000, &b, 1);
         assert_eq!(a, plan_frame(&prev, &p, 1_000, &b, 1));
@@ -9798,16 +11503,34 @@ enum SceneKind {
 fn synthetic_scene(kind: SceneKind, n: usize, seed: u64) -> Vec<SagePatch> {
     let mut s = seed.wrapping_mul(0x9E3779B97F4A7C15) | 1;
     let mut r = move || {
-        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        s = s
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         ((s >> 33) as f32) / (1u64 << 31) as f32
     };
     (0..n)
         .map(|_| {
             let far = matches!(kind, SceneKind::FarClutter) && r() < 0.7;
-            let distance = if far { 50.0 + 150.0 * r() } else { 1.0 + 59.0 * r() };
-            let silhouette = if matches!(kind, SceneKind::SilhouetteHeavy) { if r() < 0.15 { 1.0 } else { 0.0 } } else { r() };
+            let distance = if far {
+                50.0 + 150.0 * r()
+            } else {
+                1.0 + 59.0 * r()
+            };
+            let silhouette = if matches!(kind, SceneKind::SilhouetteHeavy) {
+                if r() < 0.15 {
+                    1.0
+                } else {
+                    0.0
+                }
+            } else {
+                r()
+            };
             let curvature = r();
-            let motion = if matches!(kind, SceneKind::FastMotion) { 60.0 + 180.0 * r() } else { 8.0 * r() };
+            let motion = if matches!(kind, SceneKind::FastMotion) {
+                60.0 + 180.0 * r()
+            } else {
+                8.0 * r()
+            };
             let mut err = 0.05 + 4.0 * r() * r();
             if matches!(kind, SceneKind::SilhouetteHeavy) && silhouette > 0.5 {
                 err *= 2.0;
@@ -9816,8 +11539,21 @@ fn synthetic_scene(kind: SceneKind, n: usize, seed: u64) -> Vec<SagePatch> {
                 err *= 1.5;
             }
             SagePatch {
-                info: PatchSelfInfo { geom_err: err, disp_max: 0.0, curvature, uncertainty: 0, tile_state: 1, age_frames: 0 },
-                importance: visual_importance(4000.0 / (distance * distance), silhouette, curvature, motion, r()),
+                info: PatchSelfInfo {
+                    geom_err: err,
+                    disp_max: 0.0,
+                    curvature,
+                    uncertainty: 0,
+                    tile_state: 1,
+                    age_frames: 0,
+                },
+                importance: visual_importance(
+                    4000.0 / (distance * distance),
+                    silhouette,
+                    curvature,
+                    motion,
+                    r(),
+                ),
                 distance,
             }
         })
@@ -9840,7 +11576,15 @@ struct SageReport {
 #[cfg(test)]
 fn evaluate_scene(kind: SceneKind, budget: f64) -> SageReport {
     let base = synthetic_scene(kind, 400, 11);
-    let mut r = SageReport { err_alloc: 0.0, err_baseline: 0.0, err_stable: 0.0, quads_alloc: 0.0, quads_baseline: 0.0, pop_plain: 0.0, pop_stable: 0.0 };
+    let mut r = SageReport {
+        err_alloc: 0.0,
+        err_baseline: 0.0,
+        err_stable: 0.0,
+        quads_alloc: 0.0,
+        quads_baseline: 0.0,
+        pop_plain: 0.0,
+        pop_stable: 0.0,
+    };
     let (mut prev_plain, mut prev_stable): (Vec<u32>, Vec<u32>) = (vec![], vec![]);
     for t in 0..40 {
         let f: Vec<SagePatch> = base
@@ -9848,10 +11592,17 @@ fn evaluate_scene(kind: SceneKind, budget: f64) -> SageReport {
             .enumerate()
             .map(|(i, p)| {
                 let ph = i as f32 * 0.37 + t as f32 * 0.05;
-                SagePatch { distance: p.distance * (1.0 + 0.1 * ph.sin()), importance: (p.importance * (1.0 + 0.6 * (ph * 3.1).cos())).clamp(0.0, 1.0), ..*p }
+                SagePatch {
+                    distance: p.distance * (1.0 + 0.1 * ph.sin()),
+                    importance: (p.importance * (1.0 + 0.6 * (ph * 3.1).cos())).clamp(0.0, 1.0),
+                    ..*p
+                }
             })
             .collect();
-        let areas: Vec<f32> = f.iter().map(|p| 4000.0 / (p.distance * p.distance)).collect();
+        let areas: Vec<f32> = f
+            .iter()
+            .map(|p| 4000.0 / (p.distance * p.distance))
+            .collect();
         let plain = allocate_levels(&f, budget);
         let dist = distance_lod_levels(&f, budget);
         let stab = allocate_levels_stable(&prev_stable, &f, budget, 1);
@@ -9877,17 +11628,38 @@ mod sage_suite_tests {
     #[test]
     fn allocator_and_stability_hold_on_every_scene_kind() {
         eprintln!("kind budget | err_alloc err_base err_stable | quads_alloc quads_base | pop_plain pop_stable");
-        for kind in [SceneKind::Uniform, SceneKind::SilhouetteHeavy, SceneKind::FarClutter, SceneKind::FastMotion] {
+        for kind in [
+            SceneKind::Uniform,
+            SceneKind::SilhouetteHeavy,
+            SceneKind::FarClutter,
+            SceneKind::FastMotion,
+        ] {
             for budget in [2_000.0, 20_000.0, 200_000.0] {
                 let r = evaluate_scene(kind, budget);
                 eprintln!(
                     "{:?} {budget} | {:.1} {:.1} {:.1} | {} {} | {:.0} {:.0}",
-                    kind, r.err_alloc, r.err_baseline, r.err_stable, r.quads_alloc, r.quads_baseline, r.pop_plain, r.pop_stable
+                    kind,
+                    r.err_alloc,
+                    r.err_baseline,
+                    r.err_stable,
+                    r.quads_alloc,
+                    r.quads_baseline,
+                    r.pop_plain,
+                    r.pop_stable
                 );
-                assert!(r.err_alloc <= r.err_baseline + 1e-9, "{kind:?} {budget}: alloc error above baseline");
+                assert!(
+                    r.err_alloc <= r.err_baseline + 1e-9,
+                    "{kind:?} {budget}: alloc error above baseline"
+                );
                 assert!(r.quads_alloc <= budget && r.quads_baseline <= budget);
-                assert!(r.pop_stable <= r.pop_plain, "{kind:?} {budget}: stable pops more");
-                assert!(r.err_stable <= r.err_alloc * 1.10 + 1e-9, "{kind:?} {budget}: stable error above +10%");
+                assert!(
+                    r.pop_stable <= r.pop_plain,
+                    "{kind:?} {budget}: stable pops more"
+                );
+                assert!(
+                    r.err_stable <= r.err_alloc * 1.10 + 1e-9,
+                    "{kind:?} {budget}: stable error above +10%"
+                );
             }
         }
     }
@@ -9896,7 +11668,10 @@ mod sage_suite_tests {
     fn scenes_are_deterministic_and_distinct() {
         let a = synthetic_scene(SceneKind::Uniform, 50, 1);
         let b = synthetic_scene(SceneKind::Uniform, 50, 1);
-        assert!(a.iter().zip(&b).all(|(x, y)| x.distance == y.distance && x.importance == y.importance));
+        assert!(a
+            .iter()
+            .zip(&b)
+            .all(|(x, y)| x.distance == y.distance && x.importance == y.importance));
         let c = synthetic_scene(SceneKind::FarClutter, 50, 1);
         assert!(a.iter().zip(&c).any(|(x, y)| x.distance != y.distance));
     }
@@ -9908,8 +11683,24 @@ mod mesh_self_info_tests {
 
     fn cube(smooth: bool) -> Mesh {
         let c = |x: f32, y: f32, z: f32| Vec3::new(x, y, z);
-        let corners = [c(-1., -1., -1.), c(1., -1., -1.), c(1., 1., -1.), c(-1., 1., -1.), c(-1., -1., 1.), c(1., -1., 1.), c(1., 1., 1.), c(-1., 1., 1.)];
-        let faces: [[usize; 4]; 6] = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]];
+        let corners = [
+            c(-1., -1., -1.),
+            c(1., -1., -1.),
+            c(1., 1., -1.),
+            c(-1., 1., -1.),
+            c(-1., -1., 1.),
+            c(1., -1., 1.),
+            c(1., 1., 1.),
+            c(-1., 1., 1.),
+        ];
+        let faces: [[usize; 4]; 6] = [
+            [0, 3, 2, 1],
+            [4, 5, 6, 7],
+            [0, 1, 5, 4],
+            [2, 3, 7, 6],
+            [1, 2, 6, 5],
+            [3, 0, 4, 7],
+        ];
         let (mut pos, mut nrm, mut quads) = (vec![], vec![], vec![]);
         if smooth {
             pos = corners.to_vec();
@@ -9917,7 +11708,9 @@ mod mesh_self_info_tests {
             quads = faces.iter().map(|f| f.map(|i| i as u32)).collect();
         } else {
             for f in &faces {
-                let n = (corners[f[1]] - corners[f[0]]).cross(corners[f[2]] - corners[f[1]]).normalize();
+                let n = (corners[f[1]] - corners[f[0]])
+                    .cross(corners[f[2]] - corners[f[1]])
+                    .normalize();
                 let base = pos.len() as u32;
                 for &i in f {
                     pos.push(corners[i]);
@@ -9932,14 +11725,25 @@ mod mesh_self_info_tests {
     #[test]
     fn one_record_per_quad() {
         assert_eq!(mesh_self_infos(&cube(true)).len(), 6);
-        assert!(mesh_self_infos(&Mesh { pos: vec![], nrm: vec![], quads: vec![] }).is_empty());
+        assert!(mesh_self_infos(&Mesh {
+            pos: vec![],
+            nrm: vec![],
+            quads: vec![]
+        })
+        .is_empty());
     }
 
     #[test]
     fn flat_plane_cage_is_flat() {
-        let pos: Vec<Vec3> = (0..9).map(|i| Vec3::new((i % 3) as f32, (i / 3) as f32, 0.0)).collect();
+        let pos: Vec<Vec3> = (0..9)
+            .map(|i| Vec3::new((i % 3) as f32, (i / 3) as f32, 0.0))
+            .collect();
         let quads = vec![[0, 1, 4, 3], [1, 2, 5, 4], [3, 4, 7, 6], [4, 5, 8, 7]];
-        let m = Mesh { nrm: vec![Vec3::Z; 9], pos, quads };
+        let m = Mesh {
+            nrm: vec![Vec3::Z; 9],
+            pos,
+            quads,
+        };
         for i in mesh_self_infos(&m) {
             assert!(i.geom_err < 1e-6 && i.curvature < 1e-3, "{i:?}");
         }
@@ -9949,13 +11753,20 @@ mod mesh_self_info_tests {
     fn smooth_cube_bends_more_than_sharp_cube() {
         let (a, b) = (mesh_self_infos(&cube(true)), mesh_self_infos(&cube(false)));
         for (s, h) in a.iter().zip(&b) {
-            assert!(s.curvature > h.curvature + 0.1 && s.geom_err > h.geom_err, "{s:?} {h:?}");
+            assert!(
+                s.curvature > h.curvature + 0.1 && s.geom_err > h.geom_err,
+                "{s:?} {h:?}"
+            );
         }
     }
 
     #[test]
     fn degenerate_and_bad_indices_never_panic_or_nan() {
-        let m = Mesh { pos: vec![Vec3::ZERO; 4], nrm: vec![Vec3::ZERO; 4], quads: vec![[0, 1, 2, 3], [0, 1, 2, 99]] };
+        let m = Mesh {
+            pos: vec![Vec3::ZERO; 4],
+            nrm: vec![Vec3::ZERO; 4],
+            quads: vec![[0, 1, 2, 3], [0, 1, 2, 99]],
+        };
         for i in mesh_self_infos(&m) {
             assert!(i.geom_err.is_finite() && i.curvature.is_finite());
         }
@@ -9967,14 +11778,28 @@ mod hud_line_tests {
     use super::*;
 
     fn p(err: f32, imp: f32) -> SagePatch {
-        SagePatch { info: PatchSelfInfo { geom_err: err, disp_max: 0.0, curvature: 0.0, uncertainty: 0, tile_state: 1, age_frames: 0 }, importance: imp, distance: 1.0 }
+        SagePatch {
+            info: PatchSelfInfo {
+                geom_err: err,
+                disp_max: 0.0,
+                curvature: 0.0,
+                uncertainty: 0,
+                tile_state: 1,
+                age_frames: 0,
+            },
+            importance: imp,
+            distance: 1.0,
+        }
     }
 
     #[test]
     fn exact_format() {
         // level 0: error 1*1 + 2*0.5 = 2.0 (base); level 1: 0.5 + 0.5 = 1.0 (alloc), quads 8 vs 2.
         let ps = [p(1.0, 1.0), p(2.0, 0.5)];
-        assert_eq!(sage_hud_line(&[1, 1], &[0, 0], &ps), "SAGE q=8 e=1.00 | base q=2 e=2.00 | gain=50.0%");
+        assert_eq!(
+            sage_hud_line(&[1, 1], &[0, 0], &ps),
+            "SAGE q=8 e=1.00 | base q=2 e=2.00 | gain=50.0%"
+        );
     }
 
     #[test]
@@ -9991,20 +11816,41 @@ mod cage_patches_tests {
     use super::*;
 
     fn quad_at(c: Vec3, n: Vec3, half: f32) -> Mesh {
-        let t = if n.dot(Vec3::Y).abs() < 0.9 { Vec3::Y } else { Vec3::X };
-        let (a, b) = (n.cross(t).normalize() * half, n.cross(n.cross(t)).normalize() * half);
-        Mesh { pos: vec![c - a - b, c + a - b, c + a + b, c - a + b], nrm: vec![n.normalize(); 4], quads: vec![[0, 1, 2, 3]] }
+        let t = if n.dot(Vec3::Y).abs() < 0.9 {
+            Vec3::Y
+        } else {
+            Vec3::X
+        };
+        let (a, b) = (
+            n.cross(t).normalize() * half,
+            n.cross(n.cross(t)).normalize() * half,
+        );
+        Mesh {
+            pos: vec![c - a - b, c + a - b, c + a + b, c - a + b],
+            nrm: vec![n.normalize(); 4],
+            quads: vec![[0, 1, 2, 3]],
+        }
     }
 
     fn imp(m: &Mesh) -> f32 {
-        cage_patches(m, &mesh_self_infos(m), Vec3::new(0.0, 0.0, 5.0), 1.0, 1000.0)[0].importance
+        cage_patches(
+            m,
+            &mesh_self_infos(m),
+            Vec3::new(0.0, 0.0, 5.0),
+            1.0,
+            1000.0,
+        )[0]
+        .importance
     }
 
     #[test]
     fn length_matches_and_nearer_is_more_important() {
         let near = quad_at(Vec3::new(0.0, 0.0, 2.0), Vec3::Z, 0.1);
         let far = quad_at(Vec3::new(0.0, 0.0, -4.0), Vec3::Z, 0.1);
-        assert_eq!(cage_patches(&near, &[], Vec3::new(0.0, 0.0, 5.0), 1.0, 1000.0).len(), 1);
+        assert_eq!(
+            cage_patches(&near, &[], Vec3::new(0.0, 0.0, 5.0), 1.0, 1000.0).len(),
+            1
+        );
         assert!(imp(&near) > imp(&far) && imp(&far) > 0.0);
     }
 
@@ -10027,11 +11873,26 @@ mod cage_patches_tests {
 
     #[test]
     fn bad_input_is_safe() {
-        let m = Mesh { pos: vec![Vec3::ZERO; 4], nrm: vec![Vec3::ZERO; 4], quads: vec![[0, 1, 2, 3], [0, 1, 2, 99]] };
+        let m = Mesh {
+            pos: vec![Vec3::ZERO; 4],
+            nrm: vec![Vec3::ZERO; 4],
+            quads: vec![[0, 1, 2, 3], [0, 1, 2, 99]],
+        };
         for p in cage_patches(&m, &[], Vec3::ZERO, 1.0, 1000.0) {
             assert!(p.importance.is_finite() && p.importance >= 0.0);
         }
-        assert!(cage_patches(&Mesh { pos: vec![], nrm: vec![], quads: vec![] }, &[], Vec3::Z, 1.0, 100.0).is_empty());
+        assert!(cage_patches(
+            &Mesh {
+                pos: vec![],
+                nrm: vec![],
+                quads: vec![]
+            },
+            &[],
+            Vec3::Z,
+            1.0,
+            100.0
+        )
+        .is_empty());
     }
 }
 
@@ -10048,13 +11909,22 @@ mod sage_real_cage_tests {
     /// Exact surface of a `cage(_, bump)` quad: uv bilinear in the cube-face parameter of the corners, projected to the shape.
     pub(super) fn quad_reference(bump: f32, p: &[Vec3; 4]) -> impl Fn((f32, f32)) -> Vec3 {
         let d0 = p[0].normalize();
-        let ax = if d0.x.abs() >= d0.y.abs() && d0.x.abs() >= d0.z.abs() { 0 } else if d0.y.abs() >= d0.z.abs() { 1 } else { 2 };
+        let ax = if d0.x.abs() >= d0.y.abs() && d0.x.abs() >= d0.z.abs() {
+            0
+        } else if d0.y.abs() >= d0.z.abs() {
+            1
+        } else {
+            2
+        };
         let c = p.map(|x| {
             let d = x.normalize();
             d / d[ax].abs().max(1e-12)
         });
         move |uv: (f32, f32)| {
-            let d = c[0].lerp(c[1], uv.0).lerp(c[3].lerp(c[2], uv.0), uv.1).normalize();
+            let d = c[0]
+                .lerp(c[1], uv.0)
+                .lerp(c[3].lerp(c[2], uv.0), uv.1)
+                .normalize();
             d * radius(bump, d)
         }
     }
@@ -10064,15 +11934,30 @@ mod sage_real_cage_tests {
         let f = |x: Vec3| x.length() - r(x.normalize_or_zero());
         let nrm_at = |x: Vec3| {
             let e = 1e-3;
-            Vec3::new(f(x + Vec3::X * e) - f(x - Vec3::X * e), f(x + Vec3::Y * e) - f(x - Vec3::Y * e), f(x + Vec3::Z * e) - f(x - Vec3::Z * e)).normalize_or_zero()
+            Vec3::new(
+                f(x + Vec3::X * e) - f(x - Vec3::X * e),
+                f(x + Vec3::Y * e) - f(x - Vec3::Y * e),
+                f(x + Vec3::Z * e) - f(x - Vec3::Z * e),
+            )
+            .normalize_or_zero()
         };
-        let axes = [(Vec3::X, Vec3::Y, Vec3::Z), (-Vec3::X, Vec3::Z, Vec3::Y), (Vec3::Y, Vec3::Z, Vec3::X), (-Vec3::Y, Vec3::X, Vec3::Z), (Vec3::Z, Vec3::X, Vec3::Y), (-Vec3::Z, Vec3::Y, Vec3::X)];
+        let axes = [
+            (Vec3::X, Vec3::Y, Vec3::Z),
+            (-Vec3::X, Vec3::Z, Vec3::Y),
+            (Vec3::Y, Vec3::Z, Vec3::X),
+            (-Vec3::Y, Vec3::X, Vec3::Z),
+            (Vec3::Z, Vec3::X, Vec3::Y),
+            (-Vec3::Z, Vec3::Y, Vec3::X),
+        ];
         let (mut pos, mut nrm, mut quads) = (vec![], vec![], vec![]);
         for (n, u, v) in axes {
             let base = pos.len() as u32;
             for j in 0..=p {
                 for i in 0..=p {
-                    let d = (n + u * (2.0 * i as f32 / p as f32 - 1.0) + v * (2.0 * j as f32 / p as f32 - 1.0)).normalize();
+                    let d = (n
+                        + u * (2.0 * i as f32 / p as f32 - 1.0)
+                        + v * (2.0 * j as f32 / p as f32 - 1.0))
+                        .normalize();
                     let x = d * r(d);
                     pos.push(x);
                     nrm.push(nrm_at(x));
@@ -10081,7 +11966,12 @@ mod sage_real_cage_tests {
             let w = p as u32 + 1;
             for j in 0..p as u32 {
                 for i in 0..p as u32 {
-                    quads.push([base + j * w + i, base + j * w + i + 1, base + (j + 1) * w + i + 1, base + (j + 1) * w + i]);
+                    quads.push([
+                        base + j * w + i,
+                        base + j * w + i + 1,
+                        base + (j + 1) * w + i + 1,
+                        base + (j + 1) * w + i,
+                    ]);
                 }
             }
         }
@@ -10090,24 +11980,39 @@ mod sage_real_cage_tests {
 
     #[test]
     fn allocator_beats_distance_lod_on_two_real_cages() {
-        eprintln!("cage eye budget | err_alloc err_base gain | quads_alloc quads_base | live patches");
+        eprintln!(
+            "cage eye budget | err_alloc err_base gain | quads_alloc quads_base | live patches"
+        );
         let cages = [("sphere", cage(12, 0.0)), ("bumpy", cage(12, 0.35))];
-        let eyes = [Vec3::new(0.0, 0.0, 4.0), Vec3::new(3.0, 2.0, 3.0), Vec3::new(0.5, -0.5, 1.8)];
+        let eyes = [
+            Vec3::new(0.0, 0.0, 4.0),
+            Vec3::new(3.0, 2.0, 3.0),
+            Vec3::new(0.5, -0.5, 1.8),
+        ];
         for (name, m) in &cages {
             let infos = mesh_self_infos(m);
             assert_eq!(infos.len(), 6 * 144);
             for (k, &eye) in eyes.iter().enumerate() {
                 let all = cage_patches(m, &infos, eye, 1.0, 1080.0);
                 // Fair to the baseline: both only see patches that survive back-face / behind-camera culling (the engine culls those anyway).
-                let p: Vec<SagePatch> = all.iter().copied().filter(|x| x.importance > 0.0).collect();
+                let p: Vec<SagePatch> =
+                    all.iter().copied().filter(|x| x.importance > 0.0).collect();
                 let live = p.len();
                 assert!(live > 0 && live < all.len(), "{name} eye {k}: live {live}");
                 for budget in [3_000.0, 30_000.0, 300_000.0] {
                     let (a, b) = (allocate_levels(&p, budget), distance_lod_levels(&p, budget));
                     let (ea, eb) = (weighted_error(&p, &a), weighted_error(&p, &b));
-                    eprintln!("{name} {k} {budget} | {ea:.4} {eb:.4} {:.0}% | {} {} | {live}", (1.0 - ea / eb.max(1e-12)) * 100.0, levels_quads(&a), levels_quads(&b));
+                    eprintln!(
+                        "{name} {k} {budget} | {ea:.4} {eb:.4} {:.0}% | {} {} | {live}",
+                        (1.0 - ea / eb.max(1e-12)) * 100.0,
+                        levels_quads(&a),
+                        levels_quads(&b)
+                    );
                     assert!(levels_quads(&a) <= budget && levels_quads(&b) <= budget);
-                    assert!(ea <= eb + 1e-12, "{name} eye {k} budget {budget}: {ea} > {eb}");
+                    assert!(
+                        ea <= eb + 1e-12,
+                        "{name} eye {k} budget {budget}: {ea} > {eb}"
+                    );
                 }
             }
         }
@@ -10117,7 +12022,8 @@ mod sage_real_cage_tests {
     fn bumpy_cage_has_a_wider_error_spread_than_the_sphere() {
         let spread = |m: &Mesh| {
             let e: Vec<f32> = mesh_self_infos(m).iter().map(|i| i.geom_err).collect();
-            e.iter().cloned().fold(0.0f32, f32::max) / (e.iter().sum::<f32>() / e.len() as f32).max(1e-9)
+            e.iter().cloned().fold(0.0f32, f32::max)
+                / (e.iter().sum::<f32>() / e.len() as f32).max(1e-9)
         };
         assert!(spread(&cage(12, 0.35)) > spread(&cage(12, 0.0)));
     }
@@ -10202,7 +12108,12 @@ mod fit_decay_tests {
                 cnt += 1;
             }
             let c = cnt as f32;
-            eprintln!("{name} | {:.3} | {:.3} | {:.5}", d_all / c, d_low / c, floor / c);
+            eprintln!(
+                "{name} | {:.3} | {:.3} | {:.5}",
+                d_all / c,
+                d_low / c,
+                floor / c
+            );
             assert!(d_all / c > 0.0 && d_all / c <= 1.0);
         }
     }
@@ -10215,12 +12126,21 @@ mod decay_allocator_tests {
     fn scene(n: usize, seed: u64) -> Vec<SagePatch> {
         let mut s = seed;
         let mut r = move || {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((s >> 33) as f32) / (1u64 << 31) as f32
         };
         (0..n)
             .map(|_| SagePatch {
-                info: PatchSelfInfo { geom_err: 0.05 + 4.0 * r() * r(), disp_max: 0.0, curvature: 0.0, uncertainty: 0, tile_state: 1, age_frames: 0 },
+                info: PatchSelfInfo {
+                    geom_err: 0.05 + 4.0 * r() * r(),
+                    disp_max: 0.0,
+                    curvature: 0.0,
+                    uncertainty: 0,
+                    tile_state: 1,
+                    age_frames: 0,
+                },
                 importance: r(),
                 distance: 1.0 + 60.0 * r(),
             })
@@ -10232,12 +12152,21 @@ mod decay_allocator_tests {
         for seed in 1..5 {
             let p = scene(200, seed);
             for budget in [300.0, 5_000.0, 400_000.0] {
-                assert_eq!(allocate_levels_decay(&p, budget, 0.5), allocate_levels(&p, budget));
+                assert_eq!(
+                    allocate_levels_decay(&p, budget, 0.5),
+                    allocate_levels(&p, budget)
+                );
             }
         }
         let i = scene(1, 3)[0].info;
-        assert_eq!(geom_err_at_level_decay(&i, 4, 0.5), geom_err_at_level(&i, 4));
-        assert_eq!(refine_utility_decay(&i, 2, 0.7, 0.5), refine_utility(&i, 2, 0.7));
+        assert_eq!(
+            geom_err_at_level_decay(&i, 4, 0.5),
+            geom_err_at_level(&i, 4)
+        );
+        assert_eq!(
+            refine_utility_decay(&i, 2, 0.7, 0.5),
+            refine_utility(&i, 2, 0.7)
+        );
     }
 
     #[test]
@@ -10245,7 +12174,10 @@ mod decay_allocator_tests {
         let p = scene(200, 7);
         for decay in [0.0, 0.01, 0.25, 0.8, 0.95, 1.0, 5.0, f32::NAN, -1.0] {
             for budget in [200.0, 4_000.0, 90_000.0] {
-                assert!(levels_quads(&allocate_levels_decay(&p, budget, decay)) <= budget, "decay {decay}");
+                assert!(
+                    levels_quads(&allocate_levels_decay(&p, budget, decay)) <= budget,
+                    "decay {decay}"
+                );
             }
         }
     }
@@ -10254,9 +12186,17 @@ mod decay_allocator_tests {
     fn slower_decay_spreads_the_budget_over_more_patches_at_low_levels() {
         // With decay near 1 refinement barely helps, so a deep level is a worse buy than level 1 on another patch.
         let p = scene(300, 11);
-        let (fast, slow) = (allocate_levels_decay(&p, 20_000.0, 0.25), allocate_levels_decay(&p, 20_000.0, 0.9));
+        let (fast, slow) = (
+            allocate_levels_decay(&p, 20_000.0, 0.25),
+            allocate_levels_decay(&p, 20_000.0, 0.9),
+        );
         let deep = |l: &[u32]| l.iter().cloned().max().unwrap_or(0);
-        assert!(deep(&slow) <= deep(&fast), "{} {}", deep(&slow), deep(&fast));
+        assert!(
+            deep(&slow) <= deep(&fast),
+            "{} {}",
+            deep(&slow),
+            deep(&fast)
+        );
     }
 }
 
@@ -10267,12 +12207,21 @@ mod floor_allocator_tests {
     fn scene(n: usize, seed: u64) -> Vec<SagePatch> {
         let mut s = seed;
         let mut r = move || {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((s >> 33) as f32) / (1u64 << 31) as f32
         };
         (0..n)
             .map(|_| SagePatch {
-                info: PatchSelfInfo { geom_err: 0.05 + 4.0 * r() * r(), disp_max: 0.0, curvature: 0.0, uncertainty: 0, tile_state: 1, age_frames: 0 },
+                info: PatchSelfInfo {
+                    geom_err: 0.05 + 4.0 * r() * r(),
+                    disp_max: 0.0,
+                    curvature: 0.0,
+                    uncertainty: 0,
+                    tile_state: 1,
+                    age_frames: 0,
+                },
                 importance: r(),
                 distance: 1.0 + 60.0 * r(),
             })
@@ -10285,13 +12234,19 @@ mod floor_allocator_tests {
             let p = scene(200, seed);
             for budget in [300.0, 5_000.0, 400_000.0] {
                 for decay in [0.25, 0.5, 0.9] {
-                    assert_eq!(allocate_levels_floor(&p, budget, decay, 0.0, 0.0), allocate_levels_decay(&p, budget, decay));
+                    assert_eq!(
+                        allocate_levels_floor(&p, budget, decay, 0.0, 0.0),
+                        allocate_levels_decay(&p, budget, decay)
+                    );
                 }
             }
         }
         let i = scene(1, 3)[0].info;
         for l in 0..8 {
-            assert_eq!(geom_err_with_floor(&i, l, 0.5, 0.0), geom_err_at_level_decay(&i, l, 0.5));
+            assert_eq!(
+                geom_err_with_floor(&i, l, 0.5, 0.0),
+                geom_err_at_level_decay(&i, l, 0.5)
+            );
         }
     }
 
@@ -10307,14 +12262,28 @@ mod floor_allocator_tests {
     #[test]
     fn budget_respected_and_deterministic_with_bad_inputs() {
         let p = scene(150, 5);
-        for (f, g) in [(0.0, 0.0), (0.5, 0.02), (1.0, 0.0), (f32::NAN, f32::NAN), (-2.0, -1.0), (9.0, 1e9)] {
+        for (f, g) in [
+            (0.0, 0.0),
+            (0.5, 0.02),
+            (1.0, 0.0),
+            (f32::NAN, f32::NAN),
+            (-2.0, -1.0),
+            (9.0, 1e9),
+        ] {
             for budget in [100.0, 3_000.0, 80_000.0] {
                 let a = allocate_levels_floor(&p, budget, 0.5, f, g);
-                assert!(levels_quads(&a) <= budget.max(p.len() as f64) || a.iter().all(|&l| l == 0));
+                assert!(
+                    levels_quads(&a) <= budget.max(p.len() as f64) || a.iter().all(|&l| l == 0)
+                );
                 assert_eq!(a, allocate_levels_floor(&p, budget, 0.5, f, g));
             }
         }
-        assert!(allocate_levels_floor(&p, 1e12, 0.5, 1.0, 0.0).iter().all(|&l| l == 0), "full floor leaves nothing to remove");
+        assert!(
+            allocate_levels_floor(&p, 1e12, 0.5, 1.0, 0.0)
+                .iter()
+                .all(|&l| l == 0),
+            "full floor leaves nothing to remove"
+        );
     }
 }
 
@@ -10323,11 +12292,24 @@ mod stop_level_tests {
     use super::*;
 
     fn info(e: f32) -> PatchSelfInfo {
-        PatchSelfInfo { geom_err: e, disp_max: 0.0, curvature: 0.0, uncertainty: 0, tile_state: 1, age_frames: 0 }
+        PatchSelfInfo {
+            geom_err: e,
+            disp_max: 0.0,
+            curvature: 0.0,
+            uncertainty: 0,
+            tile_state: 1,
+            age_frames: 0,
+        }
     }
 
     fn scene(n: usize) -> Vec<SagePatch> {
-        (0..n).map(|i| SagePatch { info: info(0.1 + 0.37 * (i % 7) as f32), importance: 0.1 + 0.13 * (i % 5) as f32, distance: 1.0 + i as f32 }).collect()
+        (0..n)
+            .map(|i| SagePatch {
+                info: info(0.1 + 0.37 * (i % 7) as f32),
+                importance: 0.1 + 0.13 * (i % 5) as f32,
+                distance: 1.0 + i as f32,
+            })
+            .collect()
     }
 
     #[test]
@@ -10341,8 +12323,14 @@ mod stop_level_tests {
         }
         assert_eq!(stop_level(&info(0.0), 0.5, 0.0, 100.0, 0.0), 0);
         assert_eq!(stop_level(&i, 0.5, 1.0, 100.0, 0.0), 0);
-        assert_eq!(stop_level(&i, 0.5, 0.0, 100.0, f32::NAN), stop_level(&i, 0.5, 0.0, 100.0, 0.0));
-        assert_eq!(stop_level(&info(1e9), 0.9, 0.0, 1.0, 1e-6), TILE_LEVEL as u32);
+        assert_eq!(
+            stop_level(&i, 0.5, 0.0, 100.0, f32::NAN),
+            stop_level(&i, 0.5, 0.0, 100.0, 0.0)
+        );
+        assert_eq!(
+            stop_level(&info(1e9), 0.9, 0.0, 1.0, 1e-6),
+            TILE_LEVEL as u32
+        );
     }
 
     #[test]
@@ -10350,14 +12338,23 @@ mod stop_level_tests {
         let p = scene(120);
         let full = vec![TILE_LEVEL as u32; p.len()];
         for budget in [200.0, 5_000.0, 300_000.0] {
-            assert_eq!(allocate_levels_capped(&p, budget, 0.8, 0.4, &full), allocate_levels_floor(&p, budget, 0.8, 0.4, 0.0));
-            let caps: Vec<u32> = p.iter().map(|x| stop_level(&x.info, 0.8, 0.4, 50.0, 0.05)).collect();
+            assert_eq!(
+                allocate_levels_capped(&p, budget, 0.8, 0.4, &full),
+                allocate_levels_floor(&p, budget, 0.8, 0.4, 0.0)
+            );
+            let caps: Vec<u32> = p
+                .iter()
+                .map(|x| stop_level(&x.info, 0.8, 0.4, 50.0, 0.05))
+                .collect();
             let a = allocate_levels_capped(&p, budget, 0.8, 0.4, &caps);
             assert!(levels_quads(&a) <= budget.max(p.len() as f64));
             assert!(a.iter().zip(&caps).all(|(l, c)| l <= c));
             assert_eq!(a, allocate_levels_capped(&p, budget, 0.8, 0.4, &caps));
         }
-        assert_eq!(allocate_levels_capped(&p, 5_000.0, 0.8, 0.4, &[1, 2]), allocate_levels_floor(&p, 5_000.0, 0.8, 0.4, 0.0));
+        assert_eq!(
+            allocate_levels_capped(&p, 5_000.0, 0.8, 0.4, &[1, 2]),
+            allocate_levels_floor(&p, 5_000.0, 0.8, 0.4, 0.0)
+        );
     }
 }
 
@@ -10371,7 +12368,10 @@ mod limit_reference_tests {
         let m = cage(4, 0.2);
         let w = weld_by_position(&m, 1e-4);
         let base = limit_positions(&w);
-        assert!((0..w.pos.len()).all(|i| base[i] != w.pos[i]), "every vertex of the welded cage has a walkable ring");
+        assert!(
+            (0..w.pos.len()).all(|i| base[i] != w.pos[i]),
+            "every vertex of the welded cage has a walkable ring"
+        );
         for quad in [0usize, 17, 50] {
             let q = w.quads[quad];
             for depth in 0..=2 {
@@ -10382,7 +12382,10 @@ mod limit_reference_tests {
                     let got = f(corners[k]);
                     // the limit point of a vertex is the same at every depth only up to the subdivision of its neighbours: tolerance 1e-4
                     // relative to the unit-size cage
-                    assert!(got.distance(want) < 1e-4 * 1.0 + 1e-4, "quad {quad} depth {depth} corner {k}: {got:?} vs {want:?}");
+                    assert!(
+                        got.distance(want) < 1e-4 * 1.0 + 1e-4,
+                        "quad {quad} depth {depth} corner {k}: {got:?} vs {want:?}"
+                    );
                 }
             }
         }
@@ -10398,7 +12401,10 @@ mod limit_reference_tests {
             assert!(a((u, v)).distance(b((u, v))) < 1e-6);
             assert!(a((u, v)).is_finite());
         }
-        assert_eq!(limit_patch_reference(&m, 100_000, 1)((0.5, 0.5)), Vec3::ZERO);
+        assert_eq!(
+            limit_patch_reference(&m, 100_000, 1)((0.5, 0.5)),
+            Vec3::ZERO
+        );
         assert!(limit_patch_reference(&m, 0, 99)((0.5, 0.5)).is_finite());
     }
 
@@ -10420,7 +12426,10 @@ mod sage_modes_tests {
     fn mode_keys_roundtrip() {
         for (i, m) in SageMode::ALL.iter().enumerate() {
             assert_eq!(SageMode::from_key(&m.key().to_string()), Some(*m));
-            assert_eq!(SageMode::from_key(&m.key().to_ascii_lowercase().to_string()), Some(*m));
+            assert_eq!(
+                SageMode::from_key(&m.key().to_ascii_lowercase().to_string()),
+                Some(*m)
+            );
             assert_eq!(m.key() as u8, b'A' + i as u8);
             assert!(!m.label().is_empty());
         }
@@ -10445,15 +12454,48 @@ mod sage_modes_tests {
             let frames: Vec<Vec<SagePatch>> = (0..12)
                 .map(|k| {
                     let a = k as f32 * 0.09;
-                    cage_patches(&m, &infos, Vec3::new(3.0 * a.cos() + 3.0 * a.sin(), 2.0, -3.0 * a.sin() + 3.0 * a.cos()), 1.0, 1080.0)
+                    cage_patches(
+                        &m,
+                        &infos,
+                        Vec3::new(
+                            3.0 * a.cos() + 3.0 * a.sin(),
+                            2.0,
+                            -3.0 * a.sin() + 3.0 * a.cos(),
+                        ),
+                        1.0,
+                        1080.0,
+                    )
                 })
                 .collect();
-            let base = SageRunConfig { budget: 5_000.0, decay: 0.9, floor_frac: 0.4, px_per_unit: 400.0, min_px: 0.05, max_step: 1, hold_frames: 0 };
+            let base = SageRunConfig {
+                budget: 5_000.0,
+                decay: 0.9,
+                floor_frac: 0.4,
+                px_per_unit: 400.0,
+                min_px: 0.05,
+                max_step: 1,
+                hold_frames: 0,
+            };
             for mode in SageMode::ALL {
-                let (r0, r4) = (run_sage_path(mode, &frames, &tabs, &base), run_sage_path(mode, &frames, &tabs, &SageRunConfig { hold_frames: 4, ..base }));
+                let (r0, r4) = (
+                    run_sage_path(mode, &frames, &tabs, &base),
+                    run_sage_path(
+                        mode,
+                        &frames,
+                        &tabs,
+                        &SageRunConfig {
+                            hold_frames: 4,
+                            ..base
+                        },
+                    ),
+                );
                 if mode != SageMode::Full {
                     for (a, b) in r0.iter().zip(&r4) {
-                        assert_eq!((a.quads, a.weighted_error, a.pop, a.cache_hit), (b.quads, b.weighted_error, b.pop, b.cache_hit), "{mode:?} must ignore hold_frames");
+                        assert_eq!(
+                            (a.quads, a.weighted_error, a.pop, a.cache_hit),
+                            (b.quads, b.weighted_error, b.pop, b.cache_hit),
+                            "{mode:?} must ignore hold_frames"
+                        );
                     }
                 } else {
                     for (h, r) in [(0, &r0), (4, &r4)] {
@@ -10465,7 +12507,9 @@ mod sage_modes_tests {
                             r.iter().map(|x| x.pop as f64).sum::<f64>(),
                             r.iter().map(|x| x.cache_hit as f64).sum::<f64>() / n
                         );
-                        assert!(r.iter().all(|x| x.quads <= base.budget.max(frames[0].len() as f64)));
+                        assert!(r
+                            .iter()
+                            .all(|x| x.quads <= base.budget.max(frames[0].len() as f64)));
                     }
                 }
             }
@@ -10475,7 +12519,15 @@ mod sage_modes_tests {
     #[test]
     fn same_path_same_rows_budget_held_and_table_printed() {
         eprintln!("cage mode | mean quads | sum weighted err | sum pop | mean cache hit | mean cpu ms (budget 5000, 12 frames orbit)");
-        let cfg = SageRunConfig { budget: 5_000.0, decay: 0.9, floor_frac: 0.4, px_per_unit: 400.0, min_px: 0.05, max_step: 1, hold_frames: 0 };
+        let cfg = SageRunConfig {
+            budget: 5_000.0,
+            decay: 0.9,
+            floor_frac: 0.4,
+            px_per_unit: 400.0,
+            min_px: 0.05,
+            max_step: 1,
+            hold_frames: 0,
+        };
         for (name, bump) in [("sphere", 0.0f32), ("bumpy", 0.35)] {
             let m = cage(8, bump);
             let infos = mesh_self_infos(&m);
@@ -10490,18 +12542,34 @@ mod sage_modes_tests {
             let frames: Vec<Vec<SagePatch>> = (0..12)
                 .map(|k| {
                     let a = k as f32 * 0.09;
-                    let eye = Vec3::new(3.0 * a.cos() + 3.0 * a.sin(), 2.0, -3.0 * a.sin() + 3.0 * a.cos());
+                    let eye = Vec3::new(
+                        3.0 * a.cos() + 3.0 * a.sin(),
+                        2.0,
+                        -3.0 * a.sin() + 3.0 * a.cos(),
+                    );
                     cage_patches(&m, &infos, eye, 1.0, 1080.0)
                 })
                 .collect();
             for mode in SageMode::ALL {
-                let (r1, r2) = (run_sage_path(mode, &frames, &tabs, &cfg), run_sage_path(mode, &frames, &tabs, &cfg));
+                let (r1, r2) = (
+                    run_sage_path(mode, &frames, &tabs, &cfg),
+                    run_sage_path(mode, &frames, &tabs, &cfg),
+                );
                 assert_eq!(r1.len(), frames.len());
                 for (a, b) in r1.iter().zip(&r2) {
-                    assert_eq!((a.quads, a.weighted_error, a.pop, a.cache_hit), (b.quads, b.weighted_error, b.pop, b.cache_hit));
-                    assert!(a.quads <= cfg.budget.max(frames[0].len() as f64), "{name} {mode:?} quads {}", a.quads);
+                    assert_eq!(
+                        (a.quads, a.weighted_error, a.pop, a.cache_hit),
+                        (b.quads, b.weighted_error, b.pop, b.cache_hit)
+                    );
+                    assert!(
+                        a.quads <= cfg.budget.max(frames[0].len() as f64),
+                        "{name} {mode:?} quads {}",
+                        a.quads
+                    );
                     assert!(a.quads > 0.0);
-                    assert!(a.weighted_error.is_finite() && a.cache_hit >= 0.0 && a.cache_hit <= 1.0);
+                    assert!(
+                        a.weighted_error.is_finite() && a.cache_hit >= 0.0 && a.cache_hit <= 1.0
+                    );
                 }
                 let n = r1.len() as f64;
                 eprintln!(
@@ -10517,7 +12585,10 @@ mod sage_modes_tests {
             }
             // Original is exactly the distance LOD over all patches
             let a = run_sage_path(SageMode::Original, &frames, &tabs, &cfg);
-            assert_eq!(a[0].quads, levels_quads(&distance_lod_levels(&frames[0], cfg.budget)));
+            assert_eq!(
+                a[0].quads,
+                levels_quads(&distance_lod_levels(&frames[0], cfg.budget))
+            );
         }
     }
 }
@@ -10528,7 +12599,11 @@ mod limit_floor_tests {
     use super::*;
 
     /// (mean level-5 error, fitted decay, mean floor / geom_err) over every `step`-th quad against `reference(quad)`.
-    fn stats(m: &Mesh, step: usize, reference: &dyn Fn(usize, &[Vec3; 4]) -> Box<dyn Fn((f32, f32)) -> Vec3>) -> (f32, f32, f32) {
+    fn stats(
+        m: &Mesh,
+        step: usize,
+        reference: &dyn Fn(usize, &[Vec3; 4]) -> Box<dyn Fn((f32, f32)) -> Vec3>,
+    ) -> (f32, f32, f32) {
         let infos = mesh_self_infos(m);
         let (mut floor, mut decay, mut ratio, mut n) = (0.0f32, 0.0f32, 0.0f32, 0u32);
         for qi in (0..m.quads.len()).step_by(step) {
@@ -10552,12 +12627,21 @@ mod limit_floor_tests {
             let m = cage(8, bump);
             let proxy = stats(&m, 14, &|_, p| Box::new(quad_reference(bump, p)));
             let limit = stats(&m, 14, &|qi, _| Box::new(limit_patch_reference(&m, qi, 2)));
-            eprintln!("{name}-coarse proxy | {:.4} | {:.2} | {:.3}", proxy.0, proxy.1, proxy.2);
-            eprintln!("{name}-coarse limit | {:.4} | {:.2} | {:.3}", limit.0, limit.1, limit.2);
+            eprintln!(
+                "{name}-coarse proxy | {:.4} | {:.2} | {:.3}",
+                proxy.0, proxy.1, proxy.2
+            );
+            eprintln!(
+                "{name}-coarse limit | {:.4} | {:.2} | {:.3}",
+                limit.0, limit.1, limit.2
+            );
             // engine-like density: a 96-quad cage refined twice (1536 quads), limit of the refined mesh itself
             let r = refine_mesh_to(weld_by_position(&cage(4, bump), 1e-4), 1536);
             let rl = stats(&r, 100, &|qi, _| Box::new(limit_patch_reference(&r, qi, 2)));
-            eprintln!("{name}-refined limit | {:.4} | {:.2} | {:.3}", rl.0, rl.1, rl.2);
+            eprintln!(
+                "{name}-refined limit | {:.4} | {:.2} | {:.3}",
+                rl.0, rl.1, rl.2
+            );
             assert!(proxy.0.is_finite() && limit.0.is_finite() && rl.0.is_finite());
             assert!(limit.0 > 0.0 && rl.0 > 0.0);
         }
@@ -10566,7 +12650,10 @@ mod limit_floor_tests {
     #[test]
     fn reference_converges_with_depth() {
         let m = cage(4, 0.35);
-        let (a, b) = (limit_patch_reference(&m, 9, 2), limit_patch_reference(&m, 9, 4));
+        let (a, b) = (
+            limit_patch_reference(&m, 9, 2),
+            limit_patch_reference(&m, 9, 4),
+        );
         let mut worst = 0.0f32;
         for j in 0..=8 {
             for i in 0..=8 {
@@ -10594,7 +12681,10 @@ mod limit_blend_tests {
                 let q = m.quads[qi];
                 let (p, nr) = (q.map(|i| m.pos[i as usize]), q.map(|i| m.nrm[i as usize]));
                 let reference = limit_patch_reference(&m, qi, 2);
-                let errs: Vec<f32> = BLEND_CANDIDATES.iter().map(|&b| patch_geom_error(&p, &nr, b, 16, &reference).0).collect();
+                let errs: Vec<f32> = BLEND_CANDIDATES
+                    .iter()
+                    .map(|&b| patch_geom_error(&p, &nr, b, 16, &reference).0)
+                    .collect();
                 let w = best_blend(&p, &nr, 16, &reference);
                 hist[BLEND_CANDIDATES.iter().position(|&b| b == w).unwrap_or(0)] += 1;
                 for k in 0..5 {
@@ -10616,7 +12706,10 @@ mod limit_blend_tests {
                 best_sum / c
             );
             assert!(hist.iter().sum::<u32>() == n && n > 5);
-            assert!(best_sum <= sums[0] + 1e-9, "per-patch best cannot be worse than fixed 0.75");
+            assert!(
+                best_sum <= sums[0] + 1e-9,
+                "per-patch best cannot be worse than fixed 0.75"
+            );
         }
     }
 
@@ -10624,7 +12717,9 @@ mod limit_blend_tests {
     fn mean_normal_angle(f: &dyn Fn((f32, f32)) -> Vec3, r: &dyn Fn((f32, f32)) -> Vec3) -> f32 {
         let nrm = |g: &dyn Fn((f32, f32)) -> Vec3, u: f32, v: f32| -> Vec3 {
             let h = 0.02;
-            (g((u + h, v)) - g((u - h, v))).cross(g((u, v + h)) - g((u, v - h))).normalize_or_zero()
+            (g((u + h, v)) - g((u - h, v)))
+                .cross(g((u, v + h)) - g((u, v - h)))
+                .normalize_or_zero()
         };
         let (mut sum, mut n) = (0.0f32, 0u32);
         for i in 1..=5 {
@@ -10650,8 +12745,14 @@ mod limit_blend_tests {
                 let q = m.quads[qi];
                 let (p, nr) = (q.map(|i| m.pos[i as usize]), q.map(|i| m.nrm[i as usize]));
                 let reference = limit_patch_reference(&m, qi, 2);
-                a75 += mean_normal_angle(&|uv| eval_pos_blend_cpu(&p, &nr, uv, blend_for(false)), &reference);
-                a25 += mean_normal_angle(&|uv| eval_pos_blend_cpu(&p, &nr, uv, blend_for(true)), &reference);
+                a75 += mean_normal_angle(
+                    &|uv| eval_pos_blend_cpu(&p, &nr, uv, blend_for(false)),
+                    &reference,
+                );
+                a25 += mean_normal_angle(
+                    &|uv| eval_pos_blend_cpu(&p, &nr, uv, blend_for(true)),
+                    &reference,
+                );
                 n += 1;
             }
             let c = n as f32;
@@ -10667,21 +12768,44 @@ mod visible_hold_tests {
     use super::*;
 
     fn sp(imp: f32) -> SagePatch {
-        SagePatch { info: PatchSelfInfo { geom_err: 1.0, disp_max: 0.0, curvature: 0.0, uncertainty: 0, tile_state: 1, age_frames: 0 }, importance: imp, distance: 5.0 }
+        SagePatch {
+            info: PatchSelfInfo {
+                geom_err: 1.0,
+                disp_max: 0.0,
+                curvature: 0.0,
+                uncertainty: 0,
+                tile_state: 1,
+                age_frames: 0,
+            },
+            importance: imp,
+            distance: 5.0,
+        }
     }
 
     #[test]
     fn zero_hold_is_identity_and_hold_expires() {
-        let frames = [vec![sp(0.8), sp(0.5)], vec![sp(0.0), sp(0.5)], vec![sp(0.0), sp(0.5)], vec![sp(0.0), sp(0.5)], vec![sp(0.0), sp(0.5)]];
+        let frames = [
+            vec![sp(0.8), sp(0.5)],
+            vec![sp(0.0), sp(0.5)],
+            vec![sp(0.0), sp(0.5)],
+            vec![sp(0.0), sp(0.5)],
+            vec![sp(0.0), sp(0.5)],
+        ];
         let mut st = VisibleHold::default();
         for f in &frames {
             let o = hold_visible(&mut st, f, 0);
             assert!(o.iter().zip(f).all(|(a, b)| a.importance == b.importance));
         }
         let mut st = VisibleHold::default();
-        let imps: Vec<f32> = frames.iter().map(|f| hold_visible(&mut st, f, 2)[0].importance).collect();
+        let imps: Vec<f32> = frames
+            .iter()
+            .map(|f| hold_visible(&mut st, f, 2)[0].importance)
+            .collect();
         assert_eq!(imps[0], 0.8);
-        assert!(imps[1] > 0.0 && imps[1] < 0.8 && imps[2] > 0.0 && imps[2] < imps[1], "{imps:?}");
+        assert!(
+            imps[1] > 0.0 && imps[1] < 0.8 && imps[2] > 0.0 && imps[2] < imps[1],
+            "{imps:?}"
+        );
         assert_eq!((imps[3], imps[4]), (0.0, 0.0), "expired after hold_frames");
     }
 
@@ -10691,7 +12815,10 @@ mod visible_hold_tests {
         hold_visible(&mut st, &[sp(0.6), sp(f32::NAN)], 3);
         let o = hold_visible(&mut st, &[sp(0.0), sp(-1.0)], 3);
         assert!(o[0].importance <= 0.6 && o[0].importance > 0.0);
-        assert_eq!(o[1].importance, -1.0, "never visible: passes through untouched");
+        assert_eq!(
+            o[1].importance, -1.0,
+            "never visible: passes through untouched"
+        );
         let o = hold_visible(&mut st, &[sp(0.0)], 3);
         assert_eq!(o[0].importance, 0.0, "resized state starts empty");
     }
@@ -10699,7 +12826,15 @@ mod visible_hold_tests {
     #[test]
     fn hysteresis_lowers_pop_on_both_cages() {
         eprintln!("cage hold | mean quads | sum weighted err (held patches count) | sum pop (mode C, budget 5000)");
-        let cfg = SageRunConfig { budget: 5_000.0, decay: 0.9, floor_frac: 0.4, px_per_unit: 400.0, min_px: 0.05, max_step: 1, hold_frames: 0 };
+        let cfg = SageRunConfig {
+            budget: 5_000.0,
+            decay: 0.9,
+            floor_frac: 0.4,
+            px_per_unit: 400.0,
+            min_px: 0.05,
+            max_step: 1,
+            hold_frames: 0,
+        };
         for (name, bump) in [("sphere", 0.0f32), ("bumpy", 0.35)] {
             let m = cage(8, bump);
             let infos = mesh_self_infos(&m);
@@ -10714,17 +12849,35 @@ mod visible_hold_tests {
             let raw: Vec<Vec<SagePatch>> = (0..12)
                 .map(|k| {
                     let a = k as f32 * 0.09;
-                    cage_patches(&m, &infos, Vec3::new(3.0 * a.cos() + 3.0 * a.sin(), 2.0, -3.0 * a.sin() + 3.0 * a.cos()), 1.0, 1080.0)
+                    cage_patches(
+                        &m,
+                        &infos,
+                        Vec3::new(
+                            3.0 * a.cos() + 3.0 * a.sin(),
+                            2.0,
+                            -3.0 * a.sin() + 3.0 * a.cos(),
+                        ),
+                        1.0,
+                        1080.0,
+                    )
                 })
                 .collect();
             let mut pops = Vec::new();
             for hold in [0u32, 4] {
                 let mut st = VisibleHold::default();
-                let frames: Vec<Vec<SagePatch>> = raw.iter().map(|f| hold_visible(&mut st, f, hold)).collect();
+                let frames: Vec<Vec<SagePatch>> =
+                    raw.iter().map(|f| hold_visible(&mut st, f, hold)).collect();
                 let r = run_sage_path(SageMode::SelfDescribing, &frames, &tabs, &cfg);
                 let pop: f64 = r.iter().map(|x| x.pop as f64).sum();
-                eprintln!("{name} {hold} | {:.0} | {:.3} | {:.0}", r.iter().map(|x| x.quads).sum::<f64>() / r.len() as f64, r.iter().map(|x| x.weighted_error).sum::<f64>(), pop);
-                assert!(r.iter().all(|x| x.quads <= cfg.budget.max(frames[0].len() as f64)));
+                eprintln!(
+                    "{name} {hold} | {:.0} | {:.3} | {:.0}",
+                    r.iter().map(|x| x.quads).sum::<f64>() / r.len() as f64,
+                    r.iter().map(|x| x.weighted_error).sum::<f64>(),
+                    pop
+                );
+                assert!(r
+                    .iter()
+                    .all(|x| x.quads <= cfg.budget.max(frames[0].len() as f64)));
                 pops.push(pop);
             }
             assert!(pops[1] < pops[0], "{name}: hold must lower pop, {pops:?}");
@@ -10737,7 +12890,9 @@ mod disp_level_error_tests {
     use super::*;
 
     fn sine(res: usize, k: f32) -> Vec<f32> {
-        (0..res * res).map(|i| (std::f32::consts::TAU * k * (i % res) as f32 / (res - 1) as f32).sin()).collect()
+        (0..res * res)
+            .map(|i| (std::f32::consts::TAU * k * (i % res) as f32 / (res - 1) as f32).sin())
+            .collect()
     }
 
     #[test]
@@ -10762,11 +12917,16 @@ mod disp_level_error_tests {
 
     #[test]
     fn high_frequency_needs_deeper_levels() {
-        let (lo, hi) = (disp_level_errors(&sine(129, 1.0), 129, 7), disp_level_errors(&sine(129, 8.0), 129, 7));
+        let (lo, hi) = (
+            disp_level_errors(&sine(129, 1.0), 129, 7),
+            disp_level_errors(&sine(129, 8.0), 129, 7),
+        );
         assert!(hi[3] > 0.5 && hi[5] < 0.3, "{hi:?}");
         assert!(lo[3] < hi[3] && lo[4] < 0.1, "{lo:?} {hi:?}");
         assert_eq!(hi[7], 0.0);
-        assert!(hi.iter().all(|x| x.is_finite() && *x >= 0.0 && *x <= 2.0 + 1e-6));
+        assert!(hi
+            .iter()
+            .all(|x| x.is_finite() && *x >= 0.0 && *x <= 2.0 + 1e-6));
     }
 }
 
@@ -10780,19 +12940,41 @@ mod sculpted_scene_tests {
     fn scene(seed: u64) -> (Vec<SagePatch>, Vec<Vec<f32>>) {
         let mut s = seed;
         let mut r = move || {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((s >> 33) as f32) / (1u64 << 31) as f32
         };
         let (mut patches, mut tabs) = (Vec::new(), Vec::new());
         for _ in 0..200 {
-            let (amp, kx, ky, ph) = (0.02 + 0.3 * r() * r(), 0.5 + 11.0 * r() * r(), 0.5 + 11.0 * r() * r(), r() * 6.28);
+            let (amp, kx, ky, ph) = (
+                0.02 + 0.3 * r() * r(),
+                0.5 + 11.0 * r() * r(),
+                0.5 + 11.0 * r() * r(),
+                r() * 6.28,
+            );
             let tile: Vec<f32> = (0..RES * RES)
-                .map(|i| amp * ((std::f32::consts::TAU * kx * (i % RES) as f32 / (RES - 1) as f32 + ph).sin() + (std::f32::consts::TAU * ky * (i / RES) as f32 / (RES - 1) as f32).sin()) * 0.5)
+                .map(|i| {
+                    amp * ((std::f32::consts::TAU * kx * (i % RES) as f32 / (RES - 1) as f32 + ph)
+                        .sin()
+                        + (std::f32::consts::TAU * ky * (i / RES) as f32 / (RES - 1) as f32).sin())
+                        * 0.5
+                })
                 .collect();
-            let tab: Vec<f32> = disp_level_errors(&tile, RES, ML).iter().map(|e| e * amp).collect();
+            let tab: Vec<f32> = disp_level_errors(&tile, RES, ML)
+                .iter()
+                .map(|e| e * amp)
+                .collect();
             let distance = 1.0 + 60.0 * r();
             patches.push(SagePatch {
-                info: PatchSelfInfo { geom_err: tab[0], disp_max: amp, curvature: 0.0, uncertainty: 0, tile_state: 2, age_frames: 0 },
+                info: PatchSelfInfo {
+                    geom_err: tab[0],
+                    disp_max: amp,
+                    curvature: 0.0,
+                    uncertainty: 0,
+                    tile_state: 2,
+                    age_frames: 0,
+                },
                 importance: (0.3 + 0.7 * r()) / (1.0 + distance / 20.0),
                 distance,
             });
@@ -10807,9 +12989,14 @@ mod sculpted_scene_tests {
         let mut heap = std::collections::BinaryHeap::new();
         let push = |h: &mut std::collections::BinaryHeap<RefineStep>, i: usize, l: u32| {
             if l < ML {
-                let u = w[i] as f64 * (tab[i][l as usize] - tab[i][l as usize + 1]) as f64 / (level_quads(l + 1) - level_quads(l));
+                let u = w[i] as f64 * (tab[i][l as usize] - tab[i][l as usize + 1]) as f64
+                    / (level_quads(l + 1) - level_quads(l));
                 if u > 0.0 {
-                    h.push(RefineStep { utility: u, idx: i, level: l });
+                    h.push(RefineStep {
+                        utility: u,
+                        idx: i,
+                        level: l,
+                    });
                 }
             }
         };
@@ -10840,7 +13027,10 @@ mod sculpted_scene_tests {
                 for t in l + 1..tab[i].len() as u32 {
                     let extra = level_quads(t) - level_quads(l);
                     let gain = w[i] as f64 * (tab[i][l as usize] - tab[i][t as usize]) as f64;
-                    if gain > 0.0 && used + extra <= budget && best.map_or(true, |b| gain / extra > b.0) {
+                    if gain > 0.0
+                        && used + extra <= budget
+                        && best.map_or(true, |b| gain / extra > b.0)
+                    {
                         best = Some((gain / extra, i, t));
                     }
                 }
@@ -10852,25 +13042,45 @@ mod sculpted_scene_tests {
     }
 
     fn weighted_err(w: &[f32], tab: &[Vec<f32>], lv: &[u32]) -> f64 {
-        (0..w.len()).map(|i| w[i] as f64 * tab[i][lv[i] as usize] as f64).sum()
+        (0..w.len())
+            .map(|i| w[i] as f64 * tab[i][lv[i] as usize] as f64)
+            .sum()
     }
 
     #[test]
     fn oracle_lookahead_beats_greedy_on_zero_first_step() {
-        let tab = vec![vec![10.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0], vec![1.0, 0.5, 0.25, 0.125, 0.0625, 0.03, 0.015]];
+        let tab = vec![
+            vec![10.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            vec![1.0, 0.5, 0.25, 0.125, 0.0625, 0.03, 0.015],
+        ];
         let w = [1.0f32, 1.0];
         let (g, l) = (oracle(&w, &tab, 17.0), oracle_lookahead(&w, &tab, 17.0));
-        assert!(weighted_err(&w, &tab, &l) < weighted_err(&w, &tab, &g), "greedy {g:?} lookahead {l:?}");
+        assert!(
+            weighted_err(&w, &tab, &l) < weighted_err(&w, &tab, &g),
+            "greedy {g:?} lookahead {l:?}"
+        );
         assert_eq!(l, vec![2, 0]);
     }
 
     #[test]
     fn oracle_lookahead_respects_budget_and_equals_greedy_on_convex() {
-        let convex: Vec<Vec<f32>> = (0..6).map(|i| (0..=ML as i32).map(|l| (1.0 + i as f32) * 0.5f32.powi(l)).collect()).collect();
+        let convex: Vec<Vec<f32>> = (0..6)
+            .map(|i| {
+                (0..=ML as i32)
+                    .map(|l| (1.0 + i as f32) * 0.5f32.powi(l))
+                    .collect()
+            })
+            .collect();
         let w: Vec<f32> = (0..6).map(|i| 0.3 + 0.1 * i as f32).collect();
-        let nonconvex = vec![vec![10.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0], vec![1.0, 0.5, 0.25, 0.125, 0.0625, 0.03, 0.015]];
+        let nonconvex = vec![
+            vec![10.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            vec![1.0, 0.5, 0.25, 0.125, 0.0625, 0.03, 0.015],
+        ];
         for budget in [6.0, 20.0, 60.0, 150.0, 400.0, 2000.0] {
-            let (g, l) = (oracle(&w, &convex, budget), oracle_lookahead(&w, &convex, budget));
+            let (g, l) = (
+                oracle(&w, &convex, budget),
+                oracle_lookahead(&w, &convex, budget),
+            );
             assert_eq!(g, l, "budget {budget}");
             assert!(levels_quads(&l) <= budget.max(6.0));
             let n = oracle_lookahead(&[1.0, 1.0], &nonconvex, budget.min(100.0).max(2.0));
@@ -10878,7 +13088,11 @@ mod sculpted_scene_tests {
         }
     }
 
-    fn quads_at(score: &dyn Fn(&[u32]) -> f64, alloc: &dyn Fn(f64) -> Vec<u32>, target: f64) -> Option<f64> {
+    fn quads_at(
+        score: &dyn Fn(&[u32]) -> f64,
+        alloc: &dyn Fn(f64) -> Vec<u32>,
+        target: f64,
+    ) -> Option<f64> {
         let (lo, hi) = (200.0f64, 1e8f64);
         if score(&alloc(hi)) > target {
             return None;
@@ -10886,7 +13100,11 @@ mod sculpted_scene_tests {
         let (mut a, mut b) = (lo.ln(), hi.ln());
         for _ in 0..40 {
             let mid = 0.5 * (a + b);
-            if score(&alloc(mid.exp())) <= target { b = mid } else { a = mid }
+            if score(&alloc(mid.exp())) <= target {
+                b = mid
+            } else {
+                a = mid
+            }
         }
         Some(levels_quads(&alloc(b.exp())))
     }
@@ -10898,13 +13116,25 @@ mod sculpted_scene_tests {
         for seed in [1u64, 2, 3] {
             let (p, tab) = scene(seed);
             let w: Vec<f32> = p.iter().map(|x| x.importance).collect();
-            let score = |lv: &[u32]| -> f64 { (0..lv.len()).map(|i| w[i] as f64 * tab[i][lv[i].min(ML) as usize] as f64).sum() };
+            let score = |lv: &[u32]| -> f64 {
+                (0..lv.len())
+                    .map(|i| w[i] as f64 * tab[i][lv[i].min(ML) as usize] as f64)
+                    .sum()
+            };
             let fitted = tab.iter().map(|t| fit_error_decay(t)).sum::<f32>() / tab.len() as f32;
             for budget in [1_000.0, 5_000.0, 30_000.0] {
-                let lv = [oracle(&w, &tab, budget), allocate_levels(&p, budget), allocate_levels_decay(&p, budget, fitted), distance_lod_levels(&p, budget)];
+                let lv = [
+                    oracle(&w, &tab, budget),
+                    allocate_levels(&p, budget),
+                    allocate_levels_decay(&p, budget, fitted),
+                    distance_lod_levels(&p, budget),
+                ];
                 let e: Vec<f64> = lv.iter().map(|l| score(l)).collect();
                 let q: Vec<f64> = lv.iter().map(|l| levels_quads(l)).collect();
-                eprintln!("{seed} {budget} | {:.4} {:.4} {:.4} {:.4} | {} {} {} {}", e[0], e[1], e[2], e[3], q[0], q[1], q[2], q[3]);
+                eprintln!(
+                    "{seed} {budget} | {:.4} {:.4} {:.4} {:.4} | {} {} {} {}",
+                    e[0], e[1], e[2], e[3], q[0], q[1], q[2], q[3]
+                );
                 assert!(q.iter().all(|&x| x <= budget) && e.iter().all(|x| x.is_finite()));
             }
             let target = score(&oracle(&w, &tab, 30_000.0)) * 1.02;
@@ -10935,9 +13165,14 @@ mod sage_measured_score_tests {
         let mut heap = std::collections::BinaryHeap::new();
         let push = |h: &mut std::collections::BinaryHeap<RefineStep>, i: usize, l: u32| {
             if l < ML {
-                let u = w[i] as f64 * (tab[i][l as usize] - tab[i][l as usize + 1]) as f64 / (level_quads(l + 1) - level_quads(l));
+                let u = w[i] as f64 * (tab[i][l as usize] - tab[i][l as usize + 1]) as f64
+                    / (level_quads(l + 1) - level_quads(l));
                 if u > 0.0 {
-                    h.push(RefineStep { utility: u, idx: i, level: l });
+                    h.push(RefineStep {
+                        utility: u,
+                        idx: i,
+                        level: l,
+                    });
                 }
             }
         };
@@ -10958,7 +13193,11 @@ mod sage_measured_score_tests {
     #[test]
     fn measured_error_comparison_on_two_real_cages() {
         eprintln!("cage eye budget | measured err: model0.5 fitted oracle distLOD | quads: model fitted oracle dist | fitted decay");
-        let eyes = [Vec3::new(0.0, 0.0, 4.0), Vec3::new(3.0, 2.0, 3.0), Vec3::new(0.5, -0.5, 1.8)];
+        let eyes = [
+            Vec3::new(0.0, 0.0, 4.0),
+            Vec3::new(3.0, 2.0, 3.0),
+            Vec3::new(0.5, -0.5, 1.8),
+        ];
         for (name, bump) in [("sphere", 0.0f32), ("bumpy", 0.35)] {
             let m = cage(8, bump);
             let infos = mesh_self_infos(&m);
@@ -10973,18 +13212,35 @@ mod sage_measured_score_tests {
             let fitted = tabs.iter().map(|t| fit_error_decay(t)).sum::<f32>() / tabs.len() as f32;
             for (k, &eye) in eyes.iter().enumerate() {
                 let all = cage_patches(&m, &infos, eye, 1.0, 1080.0);
-                let live: Vec<usize> = (0..all.len()).filter(|&i| all[i].importance > 0.0).collect();
+                let live: Vec<usize> = (0..all.len())
+                    .filter(|&i| all[i].importance > 0.0)
+                    .collect();
                 let p: Vec<SagePatch> = live.iter().map(|&i| all[i]).collect();
                 let tab: Vec<Vec<f32>> = live.iter().map(|&i| tabs[i].clone()).collect();
                 let w: Vec<f32> = p.iter().map(|x| x.importance).collect();
-                let score = |lv: &[u32]| -> f64 { (0..lv.len()).map(|i| w[i] as f64 * tab[i][lv[i].min(ML) as usize] as f64).sum() };
+                let score = |lv: &[u32]| -> f64 {
+                    (0..lv.len())
+                        .map(|i| w[i] as f64 * tab[i][lv[i].min(ML) as usize] as f64)
+                        .sum()
+                };
                 for budget in [1_000.0, 5_000.0, 30_000.0] {
-                    let lv = [allocate_levels(&p, budget), allocate_levels_decay(&p, budget, fitted), oracle_levels(&w, &tab, budget), distance_lod_levels(&p, budget)];
+                    let lv = [
+                        allocate_levels(&p, budget),
+                        allocate_levels_decay(&p, budget, fitted),
+                        oracle_levels(&w, &tab, budget),
+                        distance_lod_levels(&p, budget),
+                    ];
                     let e: Vec<f64> = lv.iter().map(|l| score(l)).collect();
                     let q: Vec<f64> = lv.iter().map(|l| levels_quads(l)).collect();
-                    eprintln!("{name} {k} {budget} | {:.4} {:.4} {:.4} {:.4} | {} {} {} {} | {fitted:.2}", e[0], e[1], e[2], e[3], q[0], q[1], q[2], q[3]);
+                    eprintln!(
+                        "{name} {k} {budget} | {:.4} {:.4} {:.4} {:.4} | {} {} {} {} | {fitted:.2}",
+                        e[0], e[1], e[2], e[3], q[0], q[1], q[2], q[3]
+                    );
                     assert!(q.iter().all(|&x| x <= budget));
-                    assert!(e[2] <= e[0] + 1e-9 && e[2] <= e[1] + 1e-9 && e[2] <= e[3] + 1e-9, "oracle must be best");
+                    assert!(
+                        e[2] <= e[0] + 1e-9 && e[2] <= e[1] + 1e-9 && e[2] <= e[3] + 1e-9,
+                        "oracle must be best"
+                    );
                 }
             }
         }
@@ -11000,14 +13256,24 @@ mod equal_error_tests {
 
     /// Smallest budget (bisection in log space, `lo`..`hi`) for which `alloc` reaches `target` measured error; returns the quads that
     /// assignment really uses, or None when even `hi` does not reach it.
-    fn quads_at_error(score: &dyn Fn(&[u32]) -> f64, alloc: &dyn Fn(f64) -> Vec<u32>, target: f64, lo: f64, hi: f64) -> Option<f64> {
+    fn quads_at_error(
+        score: &dyn Fn(&[u32]) -> f64,
+        alloc: &dyn Fn(f64) -> Vec<u32>,
+        target: f64,
+        lo: f64,
+        hi: f64,
+    ) -> Option<f64> {
         if score(&alloc(hi)) > target {
             return None;
         }
         let (mut a, mut b) = (lo.ln(), hi.ln());
         for _ in 0..40 {
             let mid = 0.5 * (a + b);
-            if score(&alloc(mid.exp())) <= target { b = mid } else { a = mid }
+            if score(&alloc(mid.exp())) <= target {
+                b = mid
+            } else {
+                a = mid
+            }
         }
         let lv = alloc(b.exp());
         assert!(levels_quads(&lv) <= b.exp() + 1e-6);
@@ -11017,7 +13283,11 @@ mod equal_error_tests {
     #[test]
     fn quads_needed_at_equal_error_on_two_real_cages() {
         eprintln!("cage eye | target err (oracle+2%) | quads needed: oracle distLOD decay(fitted) floor(0.4, min_gain)");
-        let eyes = [Vec3::new(0.0, 0.0, 4.0), Vec3::new(3.0, 2.0, 3.0), Vec3::new(0.5, -0.5, 1.8)];
+        let eyes = [
+            Vec3::new(0.0, 0.0, 4.0),
+            Vec3::new(3.0, 2.0, 3.0),
+            Vec3::new(0.5, -0.5, 1.8),
+        ];
         for (name, bump) in [("sphere", 0.0f32), ("bumpy", 0.35)] {
             let m = cage(8, bump);
             let infos = mesh_self_infos(&m);
@@ -11032,27 +13302,40 @@ mod equal_error_tests {
             let fitted = tabs.iter().map(|t| fit_error_decay(t)).sum::<f32>() / tabs.len() as f32;
             for (k, &eye) in eyes.iter().enumerate() {
                 let all = cage_patches(&m, &infos, eye, 1.0, 1080.0);
-                let live: Vec<usize> = (0..all.len()).filter(|&i| all[i].importance > 0.0).collect();
+                let live: Vec<usize> = (0..all.len())
+                    .filter(|&i| all[i].importance > 0.0)
+                    .collect();
                 if live.is_empty() {
                     continue;
                 }
                 let p: Vec<SagePatch> = live.iter().map(|&i| all[i]).collect();
                 let tab: Vec<Vec<f32>> = live.iter().map(|&i| tabs[i].clone()).collect();
                 let w: Vec<f32> = p.iter().map(|x| x.importance).collect();
-                let score = |lv: &[u32]| -> f64 { (0..lv.len()).map(|i| w[i] as f64 * tab[i][lv[i].min(ML) as usize] as f64).sum() };
+                let score = |lv: &[u32]| -> f64 {
+                    (0..lv.len())
+                        .map(|i| w[i] as f64 * tab[i][lv[i].min(ML) as usize] as f64)
+                        .sum()
+                };
                 // Oracle stopping point: the error it reaches with a huge budget, plus 2%.
                 let oracle = |b: f64| -> Vec<u32> {
                     let mut lv = vec![0u32; w.len()];
                     let mut used = w.len() as f64;
                     let mut heap = std::collections::BinaryHeap::new();
-                    let push = |h: &mut std::collections::BinaryHeap<RefineStep>, i: usize, l: u32| {
-                        if l < ML {
-                            let u = w[i] as f64 * (tab[i][l as usize] - tab[i][l as usize + 1]) as f64 / (level_quads(l + 1) - level_quads(l));
-                            if u > 0.0 {
-                                h.push(RefineStep { utility: u, idx: i, level: l });
+                    let push =
+                        |h: &mut std::collections::BinaryHeap<RefineStep>, i: usize, l: u32| {
+                            if l < ML {
+                                let u = w[i] as f64
+                                    * (tab[i][l as usize] - tab[i][l as usize + 1]) as f64
+                                    / (level_quads(l + 1) - level_quads(l));
+                                if u > 0.0 {
+                                    h.push(RefineStep {
+                                        utility: u,
+                                        idx: i,
+                                        level: l,
+                                    });
+                                }
                             }
-                        }
-                    };
+                        };
                     for i in 0..w.len() {
                         push(&mut heap, i, 0);
                     }
@@ -11068,15 +13351,41 @@ mod equal_error_tests {
                 };
                 let (lo, hi) = (p.len() as f64, 1e9);
                 let target = score(&oracle(hi)) * 1.02;
-                let mean_ge = p.iter().map(|x| x.importance as f64 * x.info.geom_err as f64).sum::<f64>() / p.len() as f64;
+                let mean_ge = p
+                    .iter()
+                    .map(|x| x.importance as f64 * x.info.geom_err as f64)
+                    .sum::<f64>()
+                    / p.len() as f64;
                 let min_gain = (0.01 * mean_ge) as f32;
                 let q_or = quads_at_error(&score, &oracle, target, lo, hi);
-                let q_dist = quads_at_error(&score, &|b| distance_lod_levels(&p, b), target, lo, hi);
-                let q_dec = quads_at_error(&score, &|b| allocate_levels_decay(&p, b, fitted), target, lo, hi);
-                let q_flo = quads_at_error(&score, &|b| allocate_levels_floor(&p, b, fitted, 0.4, min_gain), target, lo, hi);
+                let q_dist =
+                    quads_at_error(&score, &|b| distance_lod_levels(&p, b), target, lo, hi);
+                let q_dec = quads_at_error(
+                    &score,
+                    &|b| allocate_levels_decay(&p, b, fitted),
+                    target,
+                    lo,
+                    hi,
+                );
+                let q_flo = quads_at_error(
+                    &score,
+                    &|b| allocate_levels_floor(&p, b, fitted, 0.4, min_gain),
+                    target,
+                    lo,
+                    hi,
+                );
                 let f = |q: Option<f64>| q.map_or("unreached".to_string(), |x| format!("{x}"));
-                eprintln!("{name} {k} | {target:.4} | {} {} {} {} | min_gain {min_gain:.2e}", f(q_or), f(q_dist), f(q_dec), f(q_flo));
-                assert!(q_or.is_some(), "the oracle reaches its own target by construction");
+                eprintln!(
+                    "{name} {k} | {target:.4} | {} {} {} {} | min_gain {min_gain:.2e}",
+                    f(q_or),
+                    f(q_dist),
+                    f(q_dec),
+                    f(q_flo)
+                );
+                assert!(
+                    q_or.is_some(),
+                    "the oracle reaches its own target by construction"
+                );
             }
         }
     }
@@ -11096,7 +13405,11 @@ mod floor_predictor_tests {
             saa += (a[i] - ma).powi(2);
             sbb += (b[i] - mb).powi(2);
         }
-        if saa <= 0.0 || sbb <= 0.0 { 0.0 } else { sab / (saa * sbb).sqrt() }
+        if saa <= 0.0 || sbb <= 0.0 {
+            0.0
+        } else {
+            sab / (saa * sbb).sqrt()
+        }
     }
 
     fn ranks(v: &[f64]) -> Vec<f64> {
@@ -11165,7 +13478,11 @@ fn plan_level_draws(nl: usize, idx_max: usize) -> Vec<DrawGroup> {
         let indexed = l <= idx_max;
         match out.last_mut() {
             Some(g) if g.indexed == indexed => g.last = l,
-            _ => out.push(DrawGroup { first: l, last: l, indexed }),
+            _ => out.push(DrawGroup {
+                first: l,
+                last: l,
+                indexed,
+            }),
         }
     }
     out
@@ -11179,14 +13496,46 @@ mod plan_level_draws_tests {
     fn plan_level_draws_groups() {
         assert!(plan_level_draws(0, 9).is_empty());
         // current engine constants: every level is indexed, one group
-        assert_eq!(plan_level_draws(NL, IDX_MAX), vec![DrawGroup { first: 0, last: NL - 1, indexed: true }]);
+        assert_eq!(
+            plan_level_draws(NL, IDX_MAX),
+            vec![DrawGroup {
+                first: 0,
+                last: NL - 1,
+                indexed: true
+            }]
+        );
         // hypothetical split: indexed 0..=9, procedural 10..12
         assert_eq!(
             plan_level_draws(13, 9),
-            vec![DrawGroup { first: 0, last: 9, indexed: true }, DrawGroup { first: 10, last: 12, indexed: false }]
+            vec![
+                DrawGroup {
+                    first: 0,
+                    last: 9,
+                    indexed: true
+                },
+                DrawGroup {
+                    first: 10,
+                    last: 12,
+                    indexed: false
+                }
+            ]
         );
         // only level 0 indexed
-        assert_eq!(plan_level_draws(3, 0), vec![DrawGroup { first: 0, last: 0, indexed: true }, DrawGroup { first: 1, last: 2, indexed: false }]);
+        assert_eq!(
+            plan_level_draws(3, 0),
+            vec![
+                DrawGroup {
+                    first: 0,
+                    last: 0,
+                    indexed: true
+                },
+                DrawGroup {
+                    first: 1,
+                    last: 2,
+                    indexed: false
+                }
+            ]
+        );
     }
 
     #[test]
@@ -11203,7 +13552,10 @@ mod plan_level_draws_tests {
 
 /// Optional device features the engine asks for: only those the adapter really has.
 fn pick_features(avail: wgpu::Features) -> wgpu::Features {
-    avail & (wgpu::Features::POLYGON_MODE_LINE | wgpu::Features::MULTI_DRAW_INDIRECT | wgpu::Features::TIMESTAMP_QUERY)
+    avail
+        & (wgpu::Features::POLYGON_MODE_LINE
+            | wgpu::Features::MULTI_DRAW_INDIRECT
+            | wgpu::Features::TIMESTAMP_QUERY)
 }
 
 /// Milliseconds between two GPU timestamp ticks of a queue whose tick length is `period_ns` nanoseconds
@@ -11234,13 +13586,27 @@ mod pick_features_tests {
 
     #[test]
     fn pick_features_only_available_ones() {
-        assert_eq!(pick_features(wgpu::Features::empty()), wgpu::Features::empty());
-        let all = wgpu::Features::POLYGON_MODE_LINE | wgpu::Features::MULTI_DRAW_INDIRECT | wgpu::Features::TIMESTAMP_QUERY;
+        assert_eq!(
+            pick_features(wgpu::Features::empty()),
+            wgpu::Features::empty()
+        );
+        let all = wgpu::Features::POLYGON_MODE_LINE
+            | wgpu::Features::MULTI_DRAW_INDIRECT
+            | wgpu::Features::TIMESTAMP_QUERY;
         let p = pick_features(all);
-        assert!(p.contains(wgpu::Features::POLYGON_MODE_LINE) && p.contains(wgpu::Features::MULTI_DRAW_INDIRECT));
+        assert!(
+            p.contains(wgpu::Features::POLYGON_MODE_LINE)
+                && p.contains(wgpu::Features::MULTI_DRAW_INDIRECT)
+        );
         assert!(p.contains(wgpu::Features::TIMESTAMP_QUERY));
-        assert_eq!(pick_features(wgpu::Features::TIMESTAMP_QUERY), wgpu::Features::TIMESTAMP_QUERY);
-        assert_eq!(pick_features(wgpu::Features::MULTI_DRAW_INDIRECT), wgpu::Features::MULTI_DRAW_INDIRECT);
+        assert_eq!(
+            pick_features(wgpu::Features::TIMESTAMP_QUERY),
+            wgpu::Features::TIMESTAMP_QUERY
+        );
+        assert_eq!(
+            pick_features(wgpu::Features::MULTI_DRAW_INDIRECT),
+            wgpu::Features::MULTI_DRAW_INDIRECT
+        );
     }
 }
 
@@ -11258,7 +13624,10 @@ fn shader_uv_f32(tx: u64, ty: u64, d: u32, gi: u32, gj: u32, r: u32) -> [f32; 2]
 #[allow(dead_code)]
 fn shader_uv_f64(tx: u64, ty: u64, d: u32, gi: u32, gj: u32, r: u32) -> [f64; 2] {
     let k = 2f64.powi(d as i32);
-    [(tx as f64 + gi as f64 / r as f64) / k, (ty as f64 + gj as f64 / r as f64) / k]
+    [
+        (tx as f64 + gi as f64 / r as f64) / k,
+        (ty as f64 + gj as f64 / r as f64) / k,
+    ]
 }
 
 #[cfg(test)]
@@ -11270,14 +13639,25 @@ mod uv_f32_error_tests {
         let r = 1u32 << TILE_LEVEL;
         let mut s = 0x9E37_79B9_7F4A_7C15u64 ^ d as u64;
         let mut rnd = move || {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             s >> 11
         };
         let mask = if d >= 63 { u64::MAX } else { (1u64 << d) - 1 };
         let mut worst = 0f64;
         for i in 0..2000u32 {
             // include the far corner (tile index 2^d - 1, last vertex) where f32 uv in [0,1) is coarsest
-            let (tx, ty, gi, gj) = if i < 4 { (mask, mask, r, r) } else { (rnd() & mask, rnd() & mask, (rnd() % (r as u64 + 1)) as u32, (rnd() % (r as u64 + 1)) as u32) };
+            let (tx, ty, gi, gj) = if i < 4 {
+                (mask, mask, r, r)
+            } else {
+                (
+                    rnd() & mask,
+                    rnd() & mask,
+                    (rnd() % (r as u64 + 1)) as u32,
+                    (rnd() % (r as u64 + 1)) as u32,
+                )
+            };
             let a = shader_uv_f32(tx, ty, d, gi, gj, r);
             let b = shader_uv_f64(tx, ty, d, gi, gj, r);
             let quad = 2f64.powi(-(d as i32 + TILE_LEVEL as i32));
@@ -11306,7 +13686,10 @@ mod uv_f32_error_tests {
             prev = prev.max(e);
         }
         eprintln!("first depth with error > 1 finest quad: {first_bad:?}, worst overall {prev:.1}");
-        assert!(first_bad.is_some(), "f32 uv must run out of precision somewhere in depth 0..=30");
+        assert!(
+            first_bad.is_some(),
+            "f32 uv must run out of precision somewhere in depth 0..=30"
+        );
     }
 }
 
@@ -11334,7 +13717,9 @@ mod split_uv_tests {
         let r = 1u32 << TILE_LEVEL;
         let mut s = 0x1234_5678_9ABC_DEF0u64;
         let mut rnd = move || {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             s >> 11
         };
         for d in 0..=40u32 {
@@ -11342,11 +13727,18 @@ mod split_uv_tests {
             let quad = 2f64.powi(-(d as i32 + TILE_LEVEL as i32));
             let mut worst = 0f64;
             for i in 0..1000u32 {
-                let (tx, gi) = if i < 2 { (mask, r) } else { (rnd() & mask, (rnd() % (r as u64 + 1)) as u32) };
+                let (tx, gi) = if i < 2 {
+                    (mask, r)
+                } else {
+                    (rnd() & mask, (rnd() % (r as u64 + 1)) as u32)
+                };
                 let (hi, lo) = split_uv(tx, d, gi, r);
                 let exact = (tx as f64 + gi as f64 / r as f64) / 2f64.powi(d as i32);
                 worst = worst.max((join_uv(hi, lo) - exact).abs() / quad);
-                assert!(lo.abs() <= hi.abs() * 2f32.powi(-23) + f32::MIN_POSITIVE, "lo must be below one ulp of hi");
+                assert!(
+                    lo.abs() <= hi.abs() * 2f32.powi(-23) + f32::MIN_POSITIVE,
+                    "lo must be below one ulp of hi"
+                );
             }
             assert!(worst <= 0.5, "depth {d}: hi/lo error {worst} finest quads");
         }
@@ -11388,12 +13780,22 @@ mod quad_edge_table_tests {
     #[test]
     fn quad_edge_table_closed_cube() {
         // cube cage: 8 vertices, 6 quads, 12 edges, every edge shared by 2 quads
-        let q: Vec<[u32; 4]> = vec![[0, 1, 2, 3], [4, 7, 6, 5], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]];
+        let q: Vec<[u32; 4]> = vec![
+            [0, 1, 2, 3],
+            [4, 7, 6, 5],
+            [0, 4, 5, 1],
+            [1, 5, 6, 2],
+            [2, 6, 7, 3],
+            [3, 7, 4, 0],
+        ];
         let (e, side, cnt) = quad_edge_table(&q);
         assert_eq!(e.len(), 12);
         assert_eq!(e.len(), 2 * q.len());
         assert!(cnt.iter().all(|&c| c == 2));
-        assert!(e.windows(2).all(|w| w[0] < w[1]), "edges must be sorted and unique");
+        assert!(
+            e.windows(2).all(|w| w[0] < w[1]),
+            "edges must be sorted and unique"
+        );
         for (fi, qq) in q.iter().enumerate() {
             for k in 0..4 {
                 let (a, b) = (qq[k], qq[(k + 1) % 4]);
@@ -11419,21 +13821,32 @@ mod quad_edge_table_tests {
 /// depend on HashMap iteration order. Edges with exactly 2 incident quad sides are interior; all others use the boundary rule.
 #[allow(dead_code)]
 fn refine_once_det(m: &Mesh) -> Mesh {
-    let nth = std::thread::available_parallelism().map(|v| v.get()).unwrap_or(4).max(1);
+    let nth = std::thread::available_parallelism()
+        .map(|v| v.get())
+        .unwrap_or(4)
+        .max(1);
     refine_once_with(m, nth, 4096)
 }
 
 /// `n` results of `f(0..n)` in index order, computed on up to `nth` scoped threads (serial when `nth <= 1` or `n < min_par`).
 /// Results are concatenated in chunk order, so the output never depends on the thread count.
 #[allow(dead_code)]
-fn par_collect<T: Send, F: Fn(usize) -> T + Sync>(n: usize, nth: usize, min_par: usize, f: F) -> Vec<T> {
+fn par_collect<T: Send, F: Fn(usize) -> T + Sync>(
+    n: usize,
+    nth: usize,
+    min_par: usize,
+    f: F,
+) -> Vec<T> {
     if nth <= 1 || n < min_par.max(2) {
         return (0..n).map(&f).collect();
     }
     let chunk = (n + nth - 1) / nth;
     let f = &f;
     std::thread::scope(|sc| {
-        let hs: Vec<_> = (0..n).step_by(chunk).map(|lo| sc.spawn(move || (lo..(lo + chunk).min(n)).map(f).collect::<Vec<T>>())).collect();
+        let hs: Vec<_> = (0..n)
+            .step_by(chunk)
+            .map(|lo| sc.spawn(move || (lo..(lo + chunk).min(n)).map(f).collect::<Vec<T>>()))
+            .collect();
         hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
     })
 }
@@ -11446,7 +13859,8 @@ fn refine_once_with(m: &Mesh, nth: usize, min_par: usize) -> Mesh {
     let (edges, side, count) = quad_edge_table(&m.quads);
     let fpts: Vec<Vec3> = par_collect(nq, nth, min_par, |fi| {
         let q = &m.quads[fi];
-        (m.pos[q[0] as usize] + m.pos[q[1] as usize] + m.pos[q[2] as usize] + m.pos[q[3] as usize]) * 0.25
+        (m.pos[q[0] as usize] + m.pos[q[1] as usize] + m.pos[q[2] as usize] + m.pos[q[3] as usize])
+            * 0.25
     });
     let mut efaces = vec![[0usize; 2]; edges.len()];
     let mut efill = vec![0u8; edges.len()];
@@ -11489,7 +13903,11 @@ fn refine_once_with(m: &Mesh, nth: usize, min_par: usize) -> Mesh {
         let p = m.pos[v];
         let n = cnt[v] as f32;
         if bcnt[v] > 0 {
-            if bcnt[v] == 2 { p * 0.75 + bsum[v] * 0.125 } else { p }
+            if bcnt[v] == 2 {
+                p * 0.75 + bsum[v] * 0.125
+            } else {
+                p
+            }
         } else if n > 0.0 {
             (fsum[v] / n + rsum[v] / n * 2.0 + p * (n - 3.0)) / n
         } else {
@@ -11503,7 +13921,12 @@ fn refine_once_with(m: &Mesh, nth: usize, min_par: usize) -> Mesh {
         let q = &m.quads[fi];
         let f = (nv + fi) as u32;
         let e = |k: usize| (nv + nq) as u32 + side[fi][k];
-        [[q[0], e(0), f, e(3)], [q[1], e(1), f, e(0)], [q[2], e(2), f, e(1)], [q[3], e(3), f, e(2)]]
+        [
+            [q[0], e(0), f, e(3)],
+            [q[1], e(1), f, e(0)],
+            [q[2], e(2), f, e(1)],
+            [q[3], e(3), f, e(2)],
+        ]
     })
     .into_iter()
     .flatten()
@@ -11522,7 +13945,11 @@ fn refine_once_with(m: &Mesh, nth: usize, min_par: usize) -> Mesh {
         let z = n.normalize_or_zero();
         *n = if z == Vec3::ZERO { Vec3::Y } else { z };
     }
-    Mesh { pos: np, nrm: nn, quads }
+    Mesh {
+        pos: np,
+        nrm: nn,
+        quads,
+    }
 }
 
 #[cfg(test)]
@@ -11530,14 +13957,33 @@ mod refine_once_det_tests {
     use super::*;
 
     fn cube(bump: bool) -> Mesh {
-        let mut pos: Vec<Vec3> = (0..8).map(|i| Vec3::new(if i & 1 == 0 { -1.0 } else { 1.0 }, if i & 2 == 0 { -1.0 } else { 1.0 }, if i & 4 == 0 { -1.0 } else { 1.0 })).collect();
+        let mut pos: Vec<Vec3> = (0..8)
+            .map(|i| {
+                Vec3::new(
+                    if i & 1 == 0 { -1.0 } else { 1.0 },
+                    if i & 2 == 0 { -1.0 } else { 1.0 },
+                    if i & 4 == 0 { -1.0 } else { 1.0 },
+                )
+            })
+            .collect();
         if bump {
             for (i, p) in pos.iter_mut().enumerate() {
-                *p += Vec3::new((i as f32 * 1.7).sin(), (i as f32 * 2.3).cos(), (i as f32 * 0.9).sin()) * 0.15;
+                *p += Vec3::new(
+                    (i as f32 * 1.7).sin(),
+                    (i as f32 * 2.3).cos(),
+                    (i as f32 * 0.9).sin(),
+                ) * 0.15;
             }
         }
         let nrm = pos.iter().map(|p| p.normalize()).collect();
-        let quads = vec![[0, 1, 3, 2], [4, 6, 7, 5], [0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6]];
+        let quads = vec![
+            [0, 1, 3, 2],
+            [4, 6, 7, 5],
+            [0, 2, 6, 4],
+            [1, 5, 7, 3],
+            [0, 4, 5, 1],
+            [2, 3, 7, 6],
+        ];
         Mesh { pos, nrm, quads }
     }
 
@@ -11546,10 +13992,28 @@ mod refine_once_det_tests {
             .quads
             .iter()
             .map(|q| {
-                let p = [m.pos[q[0] as usize], m.pos[q[1] as usize], m.pos[q[2] as usize], m.pos[q[3] as usize]];
-                let n = [m.nrm[q[0] as usize], m.nrm[q[1] as usize], m.nrm[q[2] as usize], m.nrm[q[3] as usize]];
+                let p = [
+                    m.pos[q[0] as usize],
+                    m.pos[q[1] as usize],
+                    m.pos[q[2] as usize],
+                    m.pos[q[3] as usize],
+                ];
+                let n = [
+                    m.nrm[q[0] as usize],
+                    m.nrm[q[1] as usize],
+                    m.nrm[q[2] as usize],
+                    m.nrm[q[3] as usize],
+                ];
                 let c = (p[0] + p[1] + p[2] + p[3]) * 0.25;
-                ([(c.x * 1000.0).round() as i64, (c.y * 1000.0).round() as i64, (c.z * 1000.0).round() as i64], p, n)
+                (
+                    [
+                        (c.x * 1000.0).round() as i64,
+                        (c.y * 1000.0).round() as i64,
+                        (c.z * 1000.0).round() as i64,
+                    ],
+                    p,
+                    n,
+                )
             })
             .collect();
         v.sort_by_key(|x| x.0);
@@ -11562,13 +14026,22 @@ mod refine_once_det_tests {
             let m = cube(bump);
             let det = refine_once_det(&m);
             let refm = refine_mesh_to_ref(cube(bump), 7); // exactly one step: 6 -> 24 quads
-            assert_eq!((det.quads.len(), det.pos.len()), (refm.quads.len(), refm.pos.len()));
+            assert_eq!(
+                (det.quads.len(), det.pos.len()),
+                (refm.quads.len(), refm.pos.len())
+            );
             let (a, b) = (keyed(&det), keyed(&refm));
             for (x, y) in a.iter().zip(b.iter()) {
                 assert_eq!(x.0, y.0);
                 for k in 0..4 {
-                    assert!((x.1[k] - y.1[k]).length() < 1e-5, "bump={bump} position mismatch");
-                    assert!((x.2[k] - y.2[k]).length() < 1e-4, "bump={bump} normal mismatch");
+                    assert!(
+                        (x.1[k] - y.1[k]).length() < 1e-5,
+                        "bump={bump} position mismatch"
+                    );
+                    assert!(
+                        (x.2[k] - y.2[k]).length() < 1e-4,
+                        "bump={bump} normal mismatch"
+                    );
                 }
             }
         }
@@ -11579,8 +14052,16 @@ mod refine_once_det_tests {
         let a = refine_once_det(&refine_once_det(&cube(true)));
         let b = refine_once_det(&refine_once_det(&cube(true)));
         assert_eq!(a.quads, b.quads);
-        assert!(a.pos.iter().zip(&b.pos).all(|(x, y)| x.to_array().map(f32::to_bits) == y.to_array().map(f32::to_bits)));
-        assert!(a.nrm.iter().zip(&b.nrm).all(|(x, y)| x.to_array().map(f32::to_bits) == y.to_array().map(f32::to_bits)));
+        assert!(a
+            .pos
+            .iter()
+            .zip(&b.pos)
+            .all(|(x, y)| x.to_array().map(f32::to_bits) == y.to_array().map(f32::to_bits)));
+        assert!(a
+            .nrm
+            .iter()
+            .zip(&b.nrm)
+            .all(|(x, y)| x.to_array().map(f32::to_bits) == y.to_array().map(f32::to_bits)));
     }
 }
 
@@ -11590,16 +14071,49 @@ mod refine_once_par_tests {
 
     #[test]
     fn refine_once_par_identical_for_every_thread_count() {
-        let pos: Vec<Vec3> = (0..8).map(|i| Vec3::new(if i & 1 == 0 { -1.0 } else { 1.0 }, if i & 2 == 0 { -1.0 } else { 1.0 }, if i & 4 == 0 { -1.0 } else { 1.0 }) + Vec3::new((i as f32).sin(), (i as f32 * 1.3).cos(), 0.2) * 0.1).collect();
+        let pos: Vec<Vec3> = (0..8)
+            .map(|i| {
+                Vec3::new(
+                    if i & 1 == 0 { -1.0 } else { 1.0 },
+                    if i & 2 == 0 { -1.0 } else { 1.0 },
+                    if i & 4 == 0 { -1.0 } else { 1.0 },
+                ) + Vec3::new((i as f32).sin(), (i as f32 * 1.3).cos(), 0.2) * 0.1
+            })
+            .collect();
         let nrm = pos.iter().map(|p| p.normalize()).collect();
-        let mut m = Mesh { pos, nrm, quads: vec![[0, 1, 3, 2], [4, 6, 7, 5], [0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6]] };
+        let mut m = Mesh {
+            pos,
+            nrm,
+            quads: vec![
+                [0, 1, 3, 2],
+                [4, 6, 7, 5],
+                [0, 2, 6, 4],
+                [1, 5, 7, 3],
+                [0, 4, 5, 1],
+                [2, 3, 7, 6],
+            ],
+        };
         for _ in 0..3 {
             let base = refine_once_with(&m, 1, 0);
             for nth in [2usize, 3, 8] {
                 let t = refine_once_with(&m, nth, 0);
                 assert_eq!(t.quads, base.quads, "quads differ at {nth} threads");
-                assert!(t.pos.iter().zip(&base.pos).all(|(a, b)| a.to_array().map(f32::to_bits) == b.to_array().map(f32::to_bits)), "pos differ at {nth} threads");
-                assert!(t.nrm.iter().zip(&base.nrm).all(|(a, b)| a.to_array().map(f32::to_bits) == b.to_array().map(f32::to_bits)), "nrm differ at {nth} threads");
+                assert!(
+                    t.pos
+                        .iter()
+                        .zip(&base.pos)
+                        .all(|(a, b)| a.to_array().map(f32::to_bits)
+                            == b.to_array().map(f32::to_bits)),
+                    "pos differ at {nth} threads"
+                );
+                assert!(
+                    t.nrm
+                        .iter()
+                        .zip(&base.nrm)
+                        .all(|(a, b)| a.to_array().map(f32::to_bits)
+                            == b.to_array().map(f32::to_bits)),
+                    "nrm differ at {nth} threads"
+                );
             }
             m = base;
         }
@@ -11609,7 +14123,10 @@ mod refine_once_par_tests {
     fn par_collect_keeps_order() {
         for n in [0usize, 1, 2, 7, 100] {
             for nth in [1usize, 2, 5, 16] {
-                assert_eq!(par_collect(n, nth, 0, |i| i * 3), (0..n).map(|i| i * 3).collect::<Vec<_>>());
+                assert_eq!(
+                    par_collect(n, nth, 0, |i| i * 3),
+                    (0..n).map(|i| i * 3).collect::<Vec<_>>()
+                );
             }
         }
     }
@@ -11620,18 +14137,43 @@ mod refine_switch_tests {
     use super::*;
 
     fn cube() -> Mesh {
-        let pos: Vec<Vec3> = (0..8).map(|i| Vec3::new(if i & 1 == 0 { -1.0 } else { 1.0 }, if i & 2 == 0 { -1.0 } else { 1.0 }, if i & 4 == 0 { -1.0 } else { 1.0 })).collect();
+        let pos: Vec<Vec3> = (0..8)
+            .map(|i| {
+                Vec3::new(
+                    if i & 1 == 0 { -1.0 } else { 1.0 },
+                    if i & 2 == 0 { -1.0 } else { 1.0 },
+                    if i & 4 == 0 { -1.0 } else { 1.0 },
+                )
+            })
+            .collect();
         let nrm = pos.iter().map(|p| p.normalize()).collect();
-        Mesh { pos, nrm, quads: vec![[0, 1, 3, 2], [4, 6, 7, 5], [0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6]] }
+        Mesh {
+            pos,
+            nrm,
+            quads: vec![
+                [0, 1, 3, 2],
+                [4, 6, 7, 5],
+                [0, 2, 6, 4],
+                [1, 5, 7, 3],
+                [0, 4, 5, 1],
+                [2, 3, 7, 6],
+            ],
+        }
     }
 
     #[test]
     fn refine_mesh_to_matches_reference_counts_and_bounds() {
-        let (a, b) = (refine_mesh_to(cube(), 1000), refine_mesh_to_ref(cube(), 1000));
+        let (a, b) = (
+            refine_mesh_to(cube(), 1000),
+            refine_mesh_to_ref(cube(), 1000),
+        );
         assert_eq!((a.quads.len(), a.pos.len()), (b.quads.len(), b.pos.len()));
         let ext = |m: &Mesh| m.pos.iter().fold(Vec3::ZERO, |e, p| e.max(p.abs()));
         assert!((ext(&a) - ext(&b)).length() < 1e-4);
-        assert!(a.quads.iter().all(|q| q.iter().all(|&i| (i as usize) < a.pos.len())));
+        assert!(a
+            .quads
+            .iter()
+            .all(|q| q.iter().all(|&i| (i as usize) < a.pos.len())));
     }
 
     /// Timing (not run by default): `cargo test --release refine_timing -- --ignored --nocapture`.
@@ -11643,7 +14185,13 @@ mod refine_switch_tests {
         let t1 = std::time::Instant::now();
         let new = refine_mesh_to(cube(), 200_000);
         let t2 = std::time::Instant::now();
-        eprintln!("quads {} / {}: old {:?}, new {:?}", old.quads.len(), new.quads.len(), t1 - t0, t2 - t1);
+        eprintln!(
+            "quads {} / {}: old {:?}, new {:?}",
+            old.quads.len(),
+            new.quads.len(),
+            t1 - t0,
+            t2 - t1
+        );
     }
 }
 
@@ -11656,7 +14204,10 @@ fn detail_frequency(tile: &[f32], res: usize) -> f32 {
     if res < 3 || tile.len() != res * res {
         return 0.0;
     }
-    let t: Vec<f64> = tile.iter().map(|&x| if x.is_finite() { x as f64 } else { 0.0 }).collect();
+    let t: Vec<f64> = tile
+        .iter()
+        .map(|&x| if x.is_finite() { x as f64 } else { 0.0 })
+        .collect();
     let axis = |at: &dyn Fn(usize, usize) -> f64| -> f64 {
         let (mut e2, mut ev) = (0.0f64, 0.0f64);
         for a in 0..res {
@@ -11674,7 +14225,9 @@ fn detail_frequency(tile: &[f32], res: usize) -> f32 {
             return 0.0;
         }
         // e2 sums res-2 samples per line, ev sums res: rescale to per-sample means
-        let ratio = ((e2 / (res - 2) as f64) / (ev / res as f64)).sqrt().clamp(0.0, 4.0);
+        let ratio = ((e2 / (res - 2) as f64) / (ev / res as f64))
+            .sqrt()
+            .clamp(0.0, 4.0);
         (1.0 - ratio / 2.0).clamp(-1.0, 1.0).acos() / (std::f64::consts::TAU / (res - 1) as f64)
     };
     let kx = axis(&|row, col| t[row * res + col]);
@@ -11689,11 +14242,21 @@ fn detail_frequency(tile: &[f32], res: usize) -> f32 {
 /// Flat, non-finite-only or badly sized tiles and non-finite or negative `patch_scale` give all-zero measurements.
 #[allow(dead_code)]
 fn tile_descriptor(tile: &[f32], res: usize, max_level: u32, patch_scale: f32) -> PatchSelfInfo {
-    let mut info = PatchSelfInfo { geom_err: 0.0, disp_max: 0.0, curvature: 0.0, uncertainty: 0, tile_state: 2, age_frames: 0 };
+    let mut info = PatchSelfInfo {
+        geom_err: 0.0,
+        disp_max: 0.0,
+        curvature: 0.0,
+        uncertainty: 0,
+        tile_state: 2,
+        age_frames: 0,
+    };
     if res < 2 || tile.len() != res * res || !patch_scale.is_finite() || patch_scale <= 0.0 {
         return info;
     }
-    let t: Vec<f32> = tile.iter().map(|&x| if x.is_finite() { x } else { 0.0 }).collect();
+    let t: Vec<f32> = tile
+        .iter()
+        .map(|&x| if x.is_finite() { x } else { 0.0 })
+        .collect();
     let peak = t.iter().fold(0.0f32, |m, &x| m.max(x.abs()));
     if peak <= 0.0 {
         return info;
@@ -11716,16 +14279,30 @@ mod tile_descriptor_tests {
     use super::*;
 
     fn sine(res: usize, k: f32, amp: f32) -> Vec<f32> {
-        (0..res * res).map(|i| amp * (std::f32::consts::PI * k * (i % res) as f32 / (res - 1) as f32).sin()).collect()
+        (0..res * res)
+            .map(|i| amp * (std::f32::consts::PI * k * (i % res) as f32 / (res - 1) as f32).sin())
+            .collect()
     }
 
     #[test]
     fn grows_with_frequency_at_fixed_amplitude() {
-        let d: Vec<PatchSelfInfo> = [1.0f32, 2.0, 3.0].iter().map(|&k| tile_descriptor(&sine(33, k, 0.2), 33, 5, 1.0)).collect();
-        assert!(d.windows(2).all(|w| w[0].curvature < w[1].curvature), "curvature {d:?}");
+        let d: Vec<PatchSelfInfo> = [1.0f32, 2.0, 3.0]
+            .iter()
+            .map(|&k| tile_descriptor(&sine(33, k, 0.2), 33, 5, 1.0))
+            .collect();
+        assert!(
+            d.windows(2).all(|w| w[0].curvature < w[1].curvature),
+            "curvature {d:?}"
+        );
         assert!(d[0].geom_err > 0.0);
-        assert!(d.iter().all(|x| (x.disp_max - 0.2).abs() < 1e-3 && x.tile_state == 2 && x.uncertainty == 0 && x.age_frames == 0));
-        let (lo, hi) = (tile_descriptor(&sine(33, 3.0, 0.2), 33, 5, 1.0), tile_descriptor(&sine(33, 9.0, 0.2), 33, 5, 1.0));
+        assert!(d.iter().all(|x| (x.disp_max - 0.2).abs() < 1e-3
+            && x.tile_state == 2
+            && x.uncertainty == 0
+            && x.age_frames == 0));
+        let (lo, hi) = (
+            tile_descriptor(&sine(33, 3.0, 0.2), 33, 5, 1.0),
+            tile_descriptor(&sine(33, 9.0, 0.2), 33, 5, 1.0),
+        );
         assert!(lo.curvature < hi.curvature);
     }
 
@@ -11733,10 +14310,20 @@ mod tile_descriptor_tests {
     fn scales_with_patch_scale_and_zero_for_flat_or_bad() {
         let a = tile_descriptor(&sine(33, 2.0, 0.2), 33, 5, 1.0);
         let b = tile_descriptor(&sine(33, 2.0, 0.2), 33, 5, 3.0);
-        for (x, y) in [(a.geom_err, b.geom_err), (a.disp_max, b.disp_max), (a.curvature, b.curvature)] {
+        for (x, y) in [
+            (a.geom_err, b.geom_err),
+            (a.disp_max, b.disp_max),
+            (a.curvature, b.curvature),
+        ] {
             assert!((y - 3.0 * x).abs() <= 1e-4 * y.abs().max(1.0), "{x} {y}");
         }
-        for t in [tile_descriptor(&vec![0.0; 33 * 33], 33, 5, 1.0), tile_descriptor(&vec![f32::NAN; 33 * 33], 33, 5, 1.0), tile_descriptor(&[0.0; 3], 33, 5, 1.0), tile_descriptor(&sine(33, 2.0, 0.2), 33, 5, 0.0), tile_descriptor(&sine(33, 2.0, 0.2), 33, 5, f32::NAN)] {
+        for t in [
+            tile_descriptor(&vec![0.0; 33 * 33], 33, 5, 1.0),
+            tile_descriptor(&vec![f32::NAN; 33 * 33], 33, 5, 1.0),
+            tile_descriptor(&[0.0; 3], 33, 5, 1.0),
+            tile_descriptor(&sine(33, 2.0, 0.2), 33, 5, 0.0),
+            tile_descriptor(&sine(33, 2.0, 0.2), 33, 5, f32::NAN),
+        ] {
             assert_eq!((t.geom_err, t.disp_max, t.curvature), (0.0, 0.0, 0.0));
             assert_eq!(t.tile_state, 2);
         }
@@ -11769,7 +14356,11 @@ mod tile_descriptor_tests {
     fn roundtrips_through_pack_within_f16() {
         let i = tile_descriptor(&sine(33, 3.0, 0.2), 33, 5, 1.5);
         let u = unpack_self_info(&pack_self_info(&i));
-        for (x, y) in [(i.geom_err, u.geom_err), (i.disp_max, u.disp_max), (i.curvature, u.curvature)] {
+        for (x, y) in [
+            (i.geom_err, u.geom_err),
+            (i.disp_max, u.disp_max),
+            (i.curvature, u.curvature),
+        ] {
             assert!((x - y).abs() <= 1e-3 * x.abs().max(1.0), "{x} vs {y}");
         }
         assert_eq!((u.tile_state, u.uncertainty, u.age_frames), (2, 0, 0));
@@ -11783,8 +14374,12 @@ mod detail_frequency_tests {
     fn sine_tile(res: usize, kx: f32, ky: f32, amp: f32) -> Vec<f32> {
         (0..res * res)
             .map(|i| {
-                let (x, y) = ((i % res) as f32 / (res - 1) as f32, (i / res) as f32 / (res - 1) as f32);
-                amp * ((std::f32::consts::TAU * kx * x + 0.3).sin() * (kx > 0.0) as u32 as f32 + (std::f32::consts::TAU * ky * y).sin() * (ky > 0.0) as u32 as f32)
+                let (x, y) = (
+                    (i % res) as f32 / (res - 1) as f32,
+                    (i / res) as f32 / (res - 1) as f32,
+                );
+                amp * ((std::f32::consts::TAU * kx * x + 0.3).sin() * (kx > 0.0) as u32 as f32
+                    + (std::f32::consts::TAU * ky * y).sin() * (ky > 0.0) as u32 as f32)
             })
             .collect()
     }
@@ -11808,10 +14403,22 @@ mod detail_frequency_tests {
         assert_eq!(detail_frequency(&vec![0.7; 65 * 65], 65), 0.0);
         assert_eq!(detail_frequency(&vec![f32::NAN; 65 * 65], 65), 0.0);
         assert_eq!(detail_frequency(&[0.0; 4], 2), 0.0);
-        let (a, b) = (detail_frequency(&sine_tile(65, 4.0, 0.0, 0.01), 65), detail_frequency(&sine_tile(65, 4.0, 0.0, 3.0), 65));
-        assert!((a - b).abs() < 1e-2, "amplitude must not change the frequency ({a} vs {b})");
-        let f: Vec<f32> = [1.0f32, 2.0, 4.0, 8.0, 12.0].iter().map(|&k| detail_frequency(&sine_tile(65, k, 0.0, 0.2), 65)).collect();
-        assert!(f.windows(2).all(|w| w[0] < w[1]), "monotone in frequency: {f:?}");
+        let (a, b) = (
+            detail_frequency(&sine_tile(65, 4.0, 0.0, 0.01), 65),
+            detail_frequency(&sine_tile(65, 4.0, 0.0, 3.0), 65),
+        );
+        assert!(
+            (a - b).abs() < 1e-2,
+            "amplitude must not change the frequency ({a} vs {b})"
+        );
+        let f: Vec<f32> = [1.0f32, 2.0, 4.0, 8.0, 12.0]
+            .iter()
+            .map(|&k| detail_frequency(&sine_tile(65, k, 0.0, 0.2), 65))
+            .collect();
+        assert!(
+            f.windows(2).all(|w| w[0] < w[1]),
+            "monotone in frequency: {f:?}"
+        );
     }
 }
 
@@ -11820,22 +14427,44 @@ mod sage_entry_lag_tests {
     use super::*;
 
     fn scene() -> (Vec<Vec<SagePatch>>, Vec<Vec<f32>>, SageRunConfig) {
-        let info = PatchSelfInfo { geom_err: 1.0, disp_max: 0.0, curvature: 0.5, uncertainty: 0, tile_state: 0, age_frames: 0 };
-        let p = |imp: f32| SagePatch { info, importance: imp, distance: 1.0 };
+        let info = PatchSelfInfo {
+            geom_err: 1.0,
+            disp_max: 0.0,
+            curvature: 0.5,
+            uncertainty: 0,
+            tile_state: 0,
+            age_frames: 0,
+        };
+        let p = |imp: f32| SagePatch {
+            info,
+            importance: imp,
+            distance: 1.0,
+        };
         // patch 0 always visible; patch 1 hidden in frame 0 and visible afterwards
         let mut frames = vec![vec![p(1.0), p(0.0)]];
         for _ in 0..5 {
             frames.push(vec![p(1.0), p(1.0)]);
         }
         let tabs = vec![(0..=5).map(|l| 0.5f32.powi(l)).collect::<Vec<f32>>(); 2];
-        let cfg = SageRunConfig { budget: 4.0 * level_quads(3), decay: 0.5, floor_frac: 0.0, px_per_unit: 400.0, min_px: 0.0, max_step: 1, hold_frames: 0 };
+        let cfg = SageRunConfig {
+            budget: 4.0 * level_quads(3),
+            decay: 0.5,
+            floor_frac: 0.0,
+            px_per_unit: 400.0,
+            min_px: 0.0,
+            max_step: 1,
+            hold_frames: 0,
+        };
         (frames, tabs, cfg)
     }
 
     #[test]
     fn caps_from_levels_maps_visible_and_leaves_hidden_uncapped() {
         assert!(caps_from_levels(&[], &[]).is_empty());
-        assert_eq!(caps_from_levels(&[3, 5, 99], &[true, false, true]), vec![3, u32::MAX, SHADER_MAX_LEVEL as u32]);
+        assert_eq!(
+            caps_from_levels(&[3, 5, 99], &[true, false, true]),
+            vec![3, u32::MAX, SHADER_MAX_LEVEL as u32]
+        );
         // length mismatch: nothing is capped
         assert_eq!(caps_from_levels(&[3, 4], &[true]), vec![u32::MAX, u32::MAX]);
         assert_eq!(caps_from_levels(&[0], &[true]), vec![0]);
@@ -11847,8 +14476,16 @@ mod sage_entry_lag_tests {
         for mode in [SageMode::Temporal, SageMode::Full] {
             let m = run_sage_path(mode, &frames, &tabs, &cfg);
             // no climb: the entry frame already spends what the steady state spends
-            assert!((m[1].quads - m[5].quads).abs() < 1e-9, "{mode:?} entry {} vs steady {}", m[1].quads, m[5].quads);
-            assert!(m.iter().all(|f| f.quads <= cfg.budget.max(2.0) + 1e-9), "{mode:?} budget exceeded");
+            assert!(
+                (m[1].quads - m[5].quads).abs() < 1e-9,
+                "{mode:?} entry {} vs steady {}",
+                m[1].quads,
+                m[5].quads
+            );
+            assert!(
+                m.iter().all(|f| f.quads <= cfg.budget.max(2.0) + 1e-9),
+                "{mode:?} budget exceeded"
+            );
         }
         // plain B is the reference for the target in the entry frame (same level spend as E)
         let e = run_sage_path(SageMode::Temporal, &frames, &tabs, &cfg);
@@ -11857,7 +14494,10 @@ mod sage_entry_lag_tests {
 
     #[test]
     fn entry_prev_helper_only_changes_entering_patches() {
-        assert_eq!(entry_prev(&[0, 3, 5], &[false, true, false], &[4, 9, 2]), vec![4, 3, 2]);
+        assert_eq!(
+            entry_prev(&[0, 3, 5], &[false, true, false], &[4, 9, 2]),
+            vec![4, 3, 2]
+        );
         assert_eq!(entry_prev(&[1, 2], &[true, true], &[9, 9]), vec![1, 2]);
         assert_eq!(entry_prev(&[1, 2], &[true], &[9, 9]), vec![1, 2]); // length mismatch: unchanged
         assert!(entry_prev(&[], &[], &[]).is_empty());
@@ -11877,7 +14517,10 @@ mod bench_model_tests {
         let s = load_bench_model("builtin:sphere").unwrap();
         assert!(k(s.quads.len(), 384), "sphere quads {}", s.quads.len());
         let e = load_bench_model("builtin:teapot").err().unwrap();
-        assert!(e.contains("cube") && e.contains("sphere") && e.contains("bumpy"), "{e}");
+        assert!(
+            e.contains("cube") && e.contains("sphere") && e.contains("bumpy"),
+            "{e}"
+        );
         // a file path gives the same mesh as parsing its text
         let p = std::env::temp_dir().join("infinimesh_bench_model_test.obj");
         std::fs::write(&p, bench::bench_builtin_obj("cube").unwrap()).unwrap();

@@ -44,6 +44,9 @@ mod tests {
         let cull = include_str!("cull.wgsl");
         assert_eq!(cull.matches("@binding(15)").count(), 1);
         assert!(cull.contains("return min(u32(u.cfg0.x), caps[pid]);"));
-        assert!(!cull.contains("let lmax = u32(u.cfg0.x);"), "all lmax uses must go through plmax(pid)");
+        assert!(
+            !cull.contains("let lmax = u32(u.cfg0.x);"),
+            "all lmax uses must go through plmax(pid)"
+        );
     }
 }

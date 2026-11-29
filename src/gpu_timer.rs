@@ -50,7 +50,11 @@ pub struct GpuTimer {
 impl GpuTimer {
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
         let size = QUERIES as u64 * 8;
-        let qs = device.create_query_set(&wgpu::QuerySetDescriptor { label: Some("stage_ts"), ty: wgpu::QueryType::Timestamp, count: QUERIES });
+        let qs = device.create_query_set(&wgpu::QuerySetDescriptor {
+            label: Some("stage_ts"),
+            ty: wgpu::QueryType::Timestamp,
+            count: QUERIES,
+        });
         let resolve = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("ts_resolve"),
             size,
@@ -83,7 +87,11 @@ impl GpuTimer {
     /// Picks this frame's write slot; None (no timing this frame) when it is still in flight.
     pub fn begin_frame(&mut self) -> Option<usize> {
         let (w, _) = ring_slot(self.frame, RING);
-        self.cur = if self.state[w] == Slot::Idle { Some(w) } else { None };
+        self.cur = if self.state[w] == Slot::Idle {
+            Some(w)
+        } else {
+            None
+        };
         self.cur
     }
 
@@ -92,19 +100,39 @@ impl GpuTimer {
     }
     /// First cull pass of the frame: writes the cull begin stamp.
     pub fn cull_first(&self) -> Option<wgpu::ComputePassTimestampWrites<'_>> {
-        self.writes(0, 1).map(|(q, b, _)| wgpu::ComputePassTimestampWrites { query_set: q, beginning_of_pass_write_index: Some(b), end_of_pass_write_index: None })
+        self.writes(0, 1)
+            .map(|(q, b, _)| wgpu::ComputePassTimestampWrites {
+                query_set: q,
+                beginning_of_pass_write_index: Some(b),
+                end_of_pass_write_index: None,
+            })
     }
     /// Last cull pass: writes the cull end stamp.
     pub fn cull_last(&self) -> Option<wgpu::ComputePassTimestampWrites<'_>> {
-        self.writes(0, 1).map(|(q, _, e)| wgpu::ComputePassTimestampWrites { query_set: q, beginning_of_pass_write_index: None, end_of_pass_write_index: Some(e) })
+        self.writes(0, 1)
+            .map(|(q, _, e)| wgpu::ComputePassTimestampWrites {
+                query_set: q,
+                beginning_of_pass_write_index: None,
+                end_of_pass_write_index: Some(e),
+            })
     }
     /// The only cull pass (non-queue path): both stamps.
     pub fn cull_only(&self) -> Option<wgpu::ComputePassTimestampWrites<'_>> {
-        self.writes(0, 1).map(|(q, b, e)| wgpu::ComputePassTimestampWrites { query_set: q, beginning_of_pass_write_index: Some(b), end_of_pass_write_index: Some(e) })
+        self.writes(0, 1)
+            .map(|(q, b, e)| wgpu::ComputePassTimestampWrites {
+                query_set: q,
+                beginning_of_pass_write_index: Some(b),
+                end_of_pass_write_index: Some(e),
+            })
     }
     /// Main draw pass: both draw stamps.
     pub fn draw(&self) -> Option<wgpu::RenderPassTimestampWrites<'_>> {
-        self.writes(2, 3).map(|(q, b, e)| wgpu::RenderPassTimestampWrites { query_set: q, beginning_of_pass_write_index: Some(b), end_of_pass_write_index: Some(e) })
+        self.writes(2, 3)
+            .map(|(q, b, e)| wgpu::RenderPassTimestampWrites {
+                query_set: q,
+                beginning_of_pass_write_index: Some(b),
+                end_of_pass_write_index: Some(e),
+            })
     }
 
     /// Resolves the four stamps and copies them into this frame's readback slot (outside any pass, after the draw pass).
@@ -125,7 +153,11 @@ impl GpuTimer {
         if self.state[r] == Slot::Submitted {
             let f = self.flag[r].clone();
             f.store(0, Ordering::SeqCst);
-            self.rb[r].slice(..).map_async(wgpu::MapMode::Read, move |res| f.store(if res.is_ok() { 1 } else { 2 }, Ordering::SeqCst));
+            self.rb[r]
+                .slice(..)
+                .map_async(wgpu::MapMode::Read, move |res| {
+                    f.store(if res.is_ok() { 1 } else { 2 }, Ordering::SeqCst)
+                });
             self.state[r] = Slot::Mapping;
         }
         self.frame += 1;
