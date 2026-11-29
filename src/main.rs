@@ -62,6 +62,7 @@ mod ui_slider;
 #[allow(dead_code)]
 mod ui_panel;
 mod ui_area_split;
+mod export_name;
 #[allow(dead_code)]
 mod ui_editor_type;
 #[allow(dead_code)]
@@ -4762,11 +4763,7 @@ impl State {
                 self.window.set_title(title_idle);
                 return;
             }
-            let name = if parts == 1 {
-                format!("mega_export_{}q.glb", total_nq)
-            } else {
-                format!("mega_export_{}q_part{}of{}.glb", total_nq, part + 1, parts)
-            };
+            let name = export_name::export_file_name("glb", total_nq as u64, part as usize, parts as usize);
             let file = match std::fs::File::create(&name) {
                 Ok(f) => f,
                 Err(e) => {
@@ -4999,11 +4996,7 @@ impl State {
                 return;
             }
 
-            let name = if parts == 1 {
-                format!("mega_export_{}q.fbx", total_nq)
-            } else {
-                format!("mega_export_{}q_part{}of{}.fbx", total_nq, part + 1, parts)
-            };
+            let name = export_name::export_file_name("fbx", total_nq as u64, part as usize, parts as usize);
             let file = match std::fs::File::create(&name) {
                 Ok(f) => f,
                 Err(e) => {
