@@ -178,3 +178,5 @@ MMB drag orbits, Shift+MMB pans, Ctrl+MMB zooms (vertical drag, down = out). Lef
 - 2026-11-29 - src/ui_checkbox.rs: pure checkbox geometry (16px box, check mark, label-inclusive hit rect); not wired yet (epic #53). - claude-qzpt
 ## Slider drag math (ui_slider)
 Pure `src/ui_slider.rs::value_from_drag`: drag dx/width maps to the full range, Shift = 10x finer, Ctrl = snap to step from range start, always clamped and NaN-safe. Not wired into `Ui::slider` yet (display-only); next step is hit-test + drag state.
+
+- 2026-11-29 - src/ui_round.rs: rounded rect as non-overlapping 1px corner strips plus one middle rect, so buttons can look rounded with the existing fill pipeline; not wired yet (epic #53). - claude-qzpt
