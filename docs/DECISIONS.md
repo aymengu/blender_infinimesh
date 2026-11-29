@@ -167,3 +167,5 @@ Reading: in this CPU model the lifted pass spends the budget the edge pass freed
 - tests/name_guard.rs: scans every src/*.rs and *.wgsl for the old product name and the `mega_` file-name prefix (comments ignored); only the legacy `"mega_export_` format strings in main.rs are tolerated until #30 removes them.
 
 - 2026-11-29 - theme::HUD_HIGHLIGHT (0xffcc33) replaces the last literal UI color in the brush-radius ring, so src/theme.rs is the only place with UI hex colors. - claude-pqih
+## Viewport drag navigation
+MMB drag orbits, Shift+MMB pans, Ctrl+MMB zooms (vertical drag, down = out). Left/right drag fallbacks are unchanged; while sculpt/deform is active left drag belongs to the tool and right drag orbits. Decision logic lives in src/drag_nav.rs (unit-tested).
