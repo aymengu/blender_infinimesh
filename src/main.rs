@@ -61,6 +61,7 @@ mod ui_checkbox;
 mod ui_slider;
 #[allow(dead_code)]
 mod ui_panel;
+mod ui_area_split;
 #[allow(dead_code)]
 mod ui_menubar;
 const OVERLAY_CAP: usize = 524_288;
@@ -3724,6 +3725,7 @@ struct State {
 
     buttons: Vec<Button>,
     mouse: (f32, f32),
+    split: ui_area_split::AreaSplit,
     vrect: (f32, f32, f32, f32),
     alpha_rot: bool,
     last_autosave: Instant,
@@ -4372,6 +4374,7 @@ impl State {
             sculpt_dirty: false,
             rebased: Vec3::ZERO,
             mouse: (0.0, 0.0),
+            split: Default::default(),
             left: false,
             right: false,
             mid: false,
@@ -5686,8 +5689,7 @@ impl State {
         let kui = (self.window.scale_factor() as f32).max(0.5);
         let ui_w = w / kui;
         let ui_h = h / kui;
-        let lw = (ui_w * 0.19).clamp(230.0, 280.0);
-        let rw = (ui_w * 0.215).clamp(250.0, 310.0);
+        let (lw, rw) = self.split.widths(ui_w, (ui_w * 0.19).clamp(230.0, 280.0), (ui_w * 0.215).clamp(250.0, 310.0));
         let menu_h = 32.0f32;
         let status_h = 26.0f32;
         let bottom_h = 232.0f32;
@@ -6770,8 +6772,19 @@ impl ApplicationHandler for App {
                 let pressed = state == ElementState::Pressed;
                 match button {
                     MouseButton::Left => {
+                        if !pressed {
+                            s.split.end();
+                        }
                         if pressed {
-                            if let Some(a) = s.hit(s.mouse) {
+                            let k = (s.window.scale_factor() as f32).max(0.5);
+                            let uw = s.config.width as f32 / k;
+                            let (dl, dr) = ((uw * 0.19).clamp(230.0, 280.0), (uw * 0.215).clamp(250.0, 310.0));
+                            let (lw, rw) = s.split.widths(uw, dl, dr);
+                            let (mx, my) = (s.mouse.0 / k, s.mouse.1 / k);
+                            let in_band = my >= 32.0 && my <= s.config.height as f32 / k - 26.0;
+                            if let (true, Some(e)) = (in_band, ui_area_split::AreaSplit::edge_at(mx, uw, lw, rw)) {
+                                s.split.begin(e, mx, lw, rw);
+                            } else if let Some(a) = s.hit(s.mouse) {
                                 s.apply(a);
                             } else if s.in_vp(s.mouse) {
                                 s.left = true;
@@ -6789,6 +6802,14 @@ impl ApplicationHandler for App {
                 let (nx, ny) = (position.x as f32, position.y as f32);
                 let (dx, dy) = (nx - s.mouse.0, ny - s.mouse.1);
                 s.mouse = (nx, ny);
+                if s.split.dragging() {
+                    let k = (s.window.scale_factor() as f32).max(0.5);
+                    let uw = s.config.width as f32 / k;
+                    let (dl, dr) = ((uw * 0.19).clamp(230.0, 280.0), (uw * 0.215).clamp(250.0, 310.0));
+                    let (lw, rw) = s.split.widths(uw, dl, dr);
+                    s.split.drag_to(nx / k, uw, lw, rw);
+                    return;
+                }
                 let tool = s.sculpt || s.deform;
                 let mode = drag_nav::drag_mode(drag_nav::Buttons { left: s.left, right: s.right, mid: s.mid }, s.shift, s.ctrl, tool);
                 match mode {
