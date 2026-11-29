@@ -46,7 +46,6 @@ mod obj;
 use obj::*;
 mod lod;
 use lod::*;
-#[allow(dead_code)]
 mod view_nav;
 mod view_frame;
 const OVERLAY_CAP: usize = 524_288;
@@ -6801,6 +6800,22 @@ impl ApplicationHandler for App {
                                 let asp = s.config.width as f32 / (s.config.height as f32).max(1.0);
                                 s.cam.target = c;
                                 s.cam.dist = view_frame::fit_distance(r, FOV_Y, asp).clamp(MIN_SURF, 12.0);
+                            }
+                        }
+                        KeyCode::Numpad1 | KeyCode::Numpad2 | KeyCode::Numpad3 | KeyCode::Numpad4 | KeyCode::Numpad6 | KeyCode::Numpad7 | KeyCode::Numpad8 => {
+                            let n = match code {
+                                KeyCode::Numpad1 => 1,
+                                KeyCode::Numpad2 => 2,
+                                KeyCode::Numpad3 => 3,
+                                KeyCode::Numpad4 => 4,
+                                KeyCode::Numpad6 => 6,
+                                KeyCode::Numpad7 => 7,
+                                _ => 8,
+                            };
+                            if let Some(a) = view_nav::nav_action(n, s.ctrl) {
+                                let (y, p) = view_nav::apply_nav(a, s.cam.yaw, s.cam.pitch);
+                                s.cam.yaw = y;
+                                s.cam.pitch = p;
                             }
                         }
                         KeyCode::KeyX => s.reset_sculpt = true,
