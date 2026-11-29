@@ -47,6 +47,7 @@ mod lod;
 use lod::*;
 #[allow(dead_code)]
 mod view_nav;
+mod view_frame;
 const OVERLAY_CAP: usize = 524_288;
 const STAT_BASE: usize = 50;
 const ARGS_U32: usize = 56;
@@ -6799,6 +6800,14 @@ impl ApplicationHandler for App {
                         KeyCode::KeyJ => s.apply(Action::ToggleBlend025),
                         KeyCode::KeyC => s.apply(Action::ToggleCull),
                         KeyCode::KeyR => s.cam = Camera::new(),
+                        KeyCode::Home => {
+                            let sp = s.mesh.cpu_pb.iter().map(|p| (p.center, p.radius));
+                            if let Some((c, r)) = view_frame::enclosing_sphere(sp) {
+                                let asp = s.config.width as f32 / (s.config.height as f32).max(1.0);
+                                s.cam.target = c;
+                                s.cam.dist = view_frame::fit_distance(r, FOV_Y, asp).clamp(MIN_SURF, 12.0);
+                            }
+                        }
                         KeyCode::KeyX => s.reset_sculpt = true,
                         KeyCode::KeyZ if s.ctrl => s.undo(),
                         KeyCode::F5 => s.save_sculpt(),
