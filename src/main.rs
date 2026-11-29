@@ -61,6 +61,8 @@ mod ui_checkbox;
 mod ui_slider;
 #[allow(dead_code)]
 mod ui_panel;
+#[allow(dead_code)]
+mod ui_menubar;
 const OVERLAY_CAP: usize = 524_288;
 const STAT_BASE: usize = 50;
 const ARGS_U32: usize = 56;
