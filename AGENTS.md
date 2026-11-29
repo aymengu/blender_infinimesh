@@ -1,10 +1,7 @@
 # AGENTS.md - rules for every Claude (and human) working on infinimesh
 
-> **SOLO MODE (active while `scripts/SOLO_MODE` exists).** Only one agent works on this repo. There is no second reviewer:
-> the `review-gate` check passes by itself, `factory.py` does not require it, you may review/merge your own PRs and the
-> REVIEW and "never review your own PR" rules below do not apply. Instead, before `ready`: run `factory.py diff`, open the
-> cited files yourself and compare, run `factory.py check`. Still never push to main and never merge red CI.
-> Abandoned drafts of agents that no longer exist: take them over (`next` does) or close them. Delete the file to go back to many agents.
+> **MULTI-AGENT MODE** is the default (no `scripts/SOLO_MODE`): several agents run at once, see `docs/MULTI_AGENT.md` (mandatory).
+> With `scripts/SOLO_MODE` present only one agent works: `review-gate` auto-passes and you self-review via `factory.py diff` + `factory.py check`. Never push to the base branch, never merge red CI.
 
 Goal: make infinimesh a fast, precise, editable engine for models with trillions of nominal polygons (GPU-driven procedural subdivision,
 sculpt). Start with `docs/QUICK.md` and run `python3 scripts/factory.py next`; read the rest only when a rule is unclear.
@@ -20,7 +17,7 @@ sculpt). Start with `docs/QUICK.md` and run `python3 scripts/factory.py next`; r
 7. **Never print, commit or store tokens/secrets.** Check `git diff` before each commit.
 
 ## 1. Source of truth: this repository only
-- This is **not** a Blender port. Do not read, copy or port Blender source. There is no external reference repo.
+- The UI aims to look and behave like Blender, written **clean-room**: do not read, copy, translate or port Blender source (GPL). Use screenshots, the public manual and the owner's description. There is no external reference repo.
 - The truth is the code in this repo plus `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`. Never describe or change code from memory.
 ### Mandatory procedure (no exceptions)
 1. `python3 scripts/code_map.py` (files) and `python3 scripts/code_map.py <file>` (items with line numbers). Read ranges with `sed -n a,bp`. **Never cat `src/main.rs`.**
@@ -32,7 +29,7 @@ sculpt). Start with `docs/QUICK.md` and run `python3 scripts/factory.py next`; r
 Doc/CI/meta-only PRs are exempt from the `repo-ref` check, never from rule 4 of section 0.
 
 ## 2. Licensing
-License is **undecided** (owner decides). Therefore: add no LICENSE file, add no third-party or Blender code (Blender is GPL), add no copied snippets. Write original code.
+License is **undecided** (owner decides). Therefore: add no LICENSE file, add no third-party or Blender code (Blender is GPL), add no copied snippets. Write original code. Exception recorded in `docs/DECISIONS.md`: the Inter font (SIL OFL) in `assets/fonts/` with its license file.
 
 ## 3. Workflow for every task
 1. Pick or create a GitHub Issue (`factory.py next` does it). **Claim it** (`factory.py start N`). Check open issues/PRs first.
@@ -66,7 +63,7 @@ New code should be fmt- and clippy-clean. Do not reformat files you are not othe
 - Single crate. `src/main.rs` is a 6000-line hotspot: prefer **new modules**; extract from it in small mechanical PRs
   (title `refactor:`, label `no-behaviour-change`, body says `NO BEHAVIOUR CHANGE`, moves only, size limit 1800 changed lines).
 - Before editing a hotspot check open PRs touching it (`gh pr list` / `git diff origin/main...origin/<branch> --stat`).
-- A new dependency needs the owner's approval in the issue first. Prefer std + the existing crates (wgpu, winit, glam, bytemuck, pollster, image).
+- A new dependency needs the owner's approval in the issue first. Prefer std + the existing crates (wgpu, winit, glam, bytemuck, pollster, image, fontdue).
 - Performance matters: no new per-frame allocations, no new blocking GPU readbacks in the render loop, no new full-scene CPU loops per frame.
 
 ## 7. Engine invariants (breaking one silently corrupts rendering; CI cannot see the GPU)

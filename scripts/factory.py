@@ -13,13 +13,20 @@
   new-issues spec.json         validated, de-duplicated creation of an epic + S/M children
 """
 import argparse, base64, json, os, re, subprocess, sys, time, urllib.request, urllib.error
-REPO = os.environ.get("FACTORY_REPO", "aymenguentri1/infinimesh")
+REPO = os.environ.get("FACTORY_REPO", "aymenguentri1/blender_infinimesh")
 TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
 ROOT0 = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SOLO = os.path.exists(os.path.join(ROOT0, "scripts", "SOLO_MODE"))   # one agent does everything: no second reviewer needed
 REQUIRED = ["build-test", "repo-ref", "pr-size"] + ([] if SOLO else ["review-gate"])
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 MIN_AVAILABLE = 15
+
+_BASE = []
+def base():
+    """Default branch of the repo (master or main), detected once; FACTORY_BASE overrides."""
+    if not _BASE:
+        _BASE.append(os.environ.get("FACTORY_BASE") or api("GET", "")["default_branch"])
+    return _BASE[0]
 
 def die(msg, code=1): print(msg); sys.exit(code)
 def finish(msg): print(msg); sys.exit(0)
@@ -80,7 +87,7 @@ def changes_pending(pr, me_commit_t=None):
 # ---------------------------------------------------------------- next
 def cmd_next(a):
     name = me(a)
-    c, runs = call("GET", "/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=1")
+    c, runs = call("GET", f"/actions/workflows/ci.yml/runs?branch={base()}&event=push&status=completed&per_page=1")
     if c == 200 and runs["workflow_runs"] and runs["workflow_runs"][0]["conclusion"] == "failure":
         finish(f"FIX MAIN: CI on main is red ({runs['workflow_runs'][0]['html_url']}). Find the culprit merge, revert it via a PR (branch agent/{name}/revert-..., "
             "title 'fmt:'-free, cite the same repo files), merge it, then fix forward. Nothing else matters until main is green.")
@@ -138,7 +145,7 @@ def cmd_start(a):
     for l in ("status:available", "status:stale"):
         call("DELETE", f"/issues/{n}/labels/{urllib.request.quote(l)}")
     api("POST", f"/issues/{n}/labels", {"labels": ["status:claimed"]})
-    git("fetch", "-q", "origin"); base = f"origin/{old['head']['ref']}" if old else "origin/main"
+    git("fetch", "-q", "origin"); base = f"origin/{old['head']['ref']}" if old else f"origin/{base()}"
     if old: git("fetch", "-q", "origin", old["head"]["ref"])
     git("checkout", "-q", "-b", branch, base)
     git("-c", f"user.name={name}", "-c", "user.email=noreply@anthropic.com", "commit", "-q", "--allow-empty", "-m", f"wip: {'resume' if old else 'start'} #{n}")
@@ -146,7 +153,7 @@ def cmd_start(a):
     refs = cited_paths(i["body"]); body = (f"Closes #{n}\n" + (f"Resumes #{old['number']}\n" if old else "") +
         "\n## Code read and changed\n" + ("\n".join(f"- `{r}`" for r in refs) or "- `src/main.rs`  <!-- replace with the real files you read and change -->") +
         "\n\n(Keep this list to the files you actually read or changed. CI verifies them. Progress is in CHECKPOINT comments.)\n")
-    pr = api("POST", "/pulls", {"title": i["title"], "head": branch, "base": "main", "body": body, "draft": True})
+    pr = api("POST", "/pulls", {"title": i["title"], "head": branch, "base": base(), "body": body, "draft": True})
     if old:
         api("POST", f"/issues/{old['number']}/comments", {"body": f"Superseded by #{pr['number']} (takeover by {name}). Branch kept as audit trail."})
         api("PATCH", f"/pulls/{old['number']}", {"state": "closed"})
@@ -176,10 +183,10 @@ def cmd_ready(a):
 def cmd_diff(a):
     pr = api("GET", f"/pulls/{a.pr}"); print(f"#{a.pr} {pr['title']}  author={author_of(pr)}  checks={checks(pr['head']['sha'])}")
     print("Cited repo paths:", ", ".join(cited_paths(pr["body"])) or "NONE")
-    git("fetch", "-q", "origin", f"pull/{a.pr}/head:refs/factory/pr-{a.pr}", "-f"); git("fetch", "-q", "origin", "main")
-    d = git("diff", "origin/main...refs/factory/pr-%d" % a.pr).splitlines()
+    git("fetch", "-q", "origin", f"pull/{a.pr}/head:refs/factory/pr-{a.pr}", "-f"); git("fetch", "-q", "origin", base())
+    d = git("diff", f"origin/{base()}...refs/factory/pr-{a.pr}").splitlines()
     print("\n".join(d[:a.max])); 
-    if len(d) > a.max: print(f"... {len(d) - a.max} more lines (git diff origin/main...refs/factory/pr-{a.pr})")
+    if len(d) > a.max: print(f"... {len(d) - a.max} more lines (git diff origin/{base()}...refs/factory/pr-{a.pr})")
 
 def cmd_review(a):
     name = me(a); pr = api("GET", f"/pulls/{a.pr}"); au = author_of(pr)
@@ -201,10 +208,10 @@ def cmd_merge(a):
         fails = [k for k in REQUIRED if st.get(k) == "failure"]
         if "review-gate" in fails and not SOLO and all(st.get(k) == "success" for k in REQUIRED if k != "review-gate"): die("NEEDS REVIEW: no approval from another agent after the last push", 2)
         if [f for f in fails if f != "review-gate"]: die(f"CI FAILED: {[f for f in fails if f != 'review-gate']}. Fix and push.", 4)
-        if ms == "dirty": die("CONFLICT with main: `git fetch && git rebase origin/main`, resolve, `git push --force-with-lease` (your own branch only), ask for re-review.", 3)
+        if ms == "dirty": die(f"CONFLICT with {base()}: `git fetch && git rebase origin/{base()}`, resolve, `git push --force-with-lease` (your own branch only), ask for re-review.", 3)
         if ms == "behind":
             c, b = call("PUT", f"/pulls/{n}/update-branch", {"expected_head_sha": sha})
-            if c == 422 or c == 409: die("CONFLICT while updating branch: rebase onto origin/main yourself.", 3)
+            if c == 422 or c == 409: die(f"CONFLICT while updating branch: rebase onto origin/{base()} yourself.", 3)
         elif all(st.get(k) == "success" for k in REQUIRED) and ms in ("clean", "has_hooks", "unstable"):
             c, b = call("PUT", f"/pulls/{n}/merge", {"merge_method": "squash", "sha": sha})
             if c == 200: print("merged"); return
@@ -214,8 +221,8 @@ def cmd_merge(a):
 
 # ---------------------------------------------------------------- planning
 def ref_paths():
-    git("fetch", "-q", "origin", "main", check=False)
-    return set(git("ls-tree", "-r", "--name-only", "origin/main").split("\n"))
+    git("fetch", "-q", "origin", base(), check=False)
+    return set(git("ls-tree", "-r", "--name-only", f"origin/{base()}").split("\n"))
 def norm(t): return set(re.findall(r"[a-z0-9]+", t.lower()))
 def cmd_plan_next(a):
     road = json.load(open(os.path.join(ROOT, "docs/roadmap.json")))
@@ -244,7 +251,7 @@ def cmd_new_issues(a):
         if k.get("size") not in ("S", "M"): errs.append(f"size must be S or M: {k.get('title')}")
         if not k.get("paths"): errs.append(f"no repo paths: {k.get('title')}")
         for p in k.get("paths", []):
-            if p not in paths: errs.append(f"path does not exist on origin/main: {p}")
+            if p not in paths: errs.append(f"path does not exist on origin/{base()}: {p}")
         if not k.get("acceptance"): errs.append(f"no acceptance criteria: {k.get('title')}")
     existing = [i for i in pages("/issues?state=all") if "pull_request" not in i]
     for t in [ep.get("title", "")] + [k["title"] for k in kids]:
