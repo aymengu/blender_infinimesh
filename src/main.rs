@@ -66,6 +66,8 @@ mod export_name;
 #[allow(dead_code)]
 mod ui_editor_type;
 #[allow(dead_code)]
+mod ui_nav_gizmo;
+#[allow(dead_code)]
 mod ui_menubar;
 const OVERLAY_CAP: usize = 524_288;
 const STAT_BASE: usize = 50;
