@@ -57,6 +57,29 @@ pub(crate) fn orbit_step(yaw: f32, pitch: f32, n: u8, step: f32) -> (f32, f32) {
     }
 }
 
+/// What a numpad digit does to the camera.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum NavAction {
+    Snap(AxisView),
+    Orbit(u8),
+}
+
+/// Numpad digit (+ Ctrl) to camera action: 1/3/7 snap, 4/6/8/2 orbit by one step, others none.
+pub(crate) fn nav_action(n: u8, ctrl: bool) -> Option<NavAction> {
+    match n {
+        4 | 6 | 8 | 2 => Some(NavAction::Orbit(n)),
+        _ => AxisView::from_numpad(n, ctrl).map(NavAction::Snap),
+    }
+}
+
+/// New (yaw, pitch) after applying `a` to the current angles.
+pub(crate) fn apply_nav(a: NavAction, yaw: f32, pitch: f32) -> (f32, f32) {
+    match a {
+        NavAction::Snap(v) => v.angles(),
+        NavAction::Orbit(n) => orbit_step(yaw, pitch, n, ORBIT_STEP),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -112,5 +135,16 @@ mod tests {
             y = orbit_step(y, 0.0, 6, ORBIT_STEP).0;
         }
         assert!((y - 0.3).abs() < 1e-4);
+    }
+
+    #[test]
+    fn nav_action_mapping_and_apply() {
+        assert_eq!(nav_action(7, true), Some(NavAction::Snap(AxisView::Bottom)));
+        assert_eq!(nav_action(6, false), Some(NavAction::Orbit(6)));
+        assert_eq!(nav_action(0, false), None);
+        assert_eq!(apply_nav(NavAction::Snap(AxisView::Right), 0.2, 0.3), AxisView::Right.angles());
+        let (y, p) = apply_nav(NavAction::Orbit(8), 1.0, 0.0);
+        assert_eq!(y, 1.0);
+        assert!((p - ORBIT_STEP).abs() < 1e-6);
     }
 }
