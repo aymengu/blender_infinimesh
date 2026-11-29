@@ -51,6 +51,7 @@ mod view_nav;
 mod view_frame;
 #[allow(dead_code)]
 mod ui_rows;
+mod ui_slider_bind;
 #[allow(dead_code)]
 mod ui_dropdown;
 #[allow(dead_code)]
@@ -3214,6 +3215,7 @@ struct Ui {
     k: f32,
     srgb: bool,
     buttons: Vec<Button>,
+    sliders: Vec<ui_slider_bind::SliderRect>,
 }
 
 impl Ui {
@@ -3369,7 +3371,9 @@ impl Ui {
         }
     }
 
-    fn slider(&mut self, x: f32, y: f32, w: f32, label: &str, val: &str, frac: f32, accent: u32) {
+    fn slider(&mut self, x: f32, y: f32, w: f32, label: &str, val: &str, frac: f32, accent: u32, id: ui_slider_bind::SliderId) {
+        let k = self.k;
+        self.sliders.push((x * k, y * k, w * k, 28.0 * k, id));
         self.textc(x, y + 7.5, 12.0, label, theme::TEXT);
         self.textr(x + w, y + 7.5, 12.0, val, accent);
         self.fill(x, y + 21.0, w, 4.0, theme::WIDGET, 1.0);
@@ -3719,6 +3723,8 @@ struct State {
     have_prev: bool,
 
     buttons: Vec<Button>,
+    slider_rects: Vec<ui_slider_bind::SliderRect>,
+    slider_drag: Option<(ui_slider_bind::SliderId, f32, f32, f32)>, // id, start mouse x, start value, track width px
     mouse: (f32, f32),
     vrect: (f32, f32, f32, f32),
     alpha_rot: bool,
@@ -4362,6 +4368,8 @@ impl State {
             prev_near: NEAR,
             have_prev: false,
             buttons: vec![],
+            slider_rects: vec![],
+            slider_drag: None,
             vrect: (0.0, 0.0, size.width.max(1) as f32, size.height.max(1) as f32),
             alpha_rot: true,
             last_autosave: now,
@@ -5646,6 +5654,21 @@ impl State {
         let v = self.vrect;
         m.0 >= v.0 && m.0 < v.0 + v.2 && m.1 >= v.1 && m.1 < v.1 + v.3
     }
+    fn slider_vals(&self) -> ui_slider_bind::SliderVals {
+        ui_slider_bind::SliderVals { brush_scr: self.brush_scr, strength: self.strength, falloff: self.falloff, lmax: self.lmax, lod_px: self.target_px * self.lod_scale }
+    }
+    fn slider_val(&self, id: ui_slider_bind::SliderId) -> f32 {
+        ui_slider_bind::get(id, &self.slider_vals())
+    }
+    fn set_slider(&mut self, id: ui_slider_bind::SliderId, x: f32) {
+        let mut v = self.slider_vals();
+        ui_slider_bind::set(id, &mut v, x, MAX_LEVEL);
+        self.brush_scr = v.brush_scr;
+        self.strength = v.strength;
+        self.falloff = v.falloff;
+        self.lmax = v.lmax;
+        self.target_px = v.lod_px / self.lod_scale.max(0.01);
+    }
     fn hit(&self, m: (f32, f32)) -> Option<Action> {
         self.buttons
             .iter()
@@ -5936,6 +5959,7 @@ impl State {
             k: kui,
             srgb: self.config.format.is_srgb(),
             buttons: Vec::new(),
+            sliders: Vec::new(),
         };
         let accent = theme::ACCENT;
         let txt = theme::TEXT;
@@ -6097,12 +6121,12 @@ impl State {
             y += 26.0;
             let mut sy = y + 12.0;
             let brush_sl = [
-                ("Radius", format!("{:.3}", self.brush_scr), self.brush_scr / 0.5),
-                ("Strength", format!("{:.2}", self.strength), self.strength.min(1.0)),
-                ("Falloff", format!("{:.2}", self.falloff), self.falloff),
+                ("Radius", format!("{:.3}", self.brush_scr), self.brush_scr / 0.5, ui_slider_bind::SliderId::BrushRadius),
+                ("Strength", format!("{:.2}", self.strength), self.strength.min(1.0), ui_slider_bind::SliderId::Strength),
+                ("Falloff", format!("{:.2}", self.falloff), self.falloff, ui_slider_bind::SliderId::Falloff),
             ];
-            for (label, val, fr) in brush_sl.iter() {
-                ui.slider(12.0, sy, iw, label, val, *fr, accent);
+            for (label, val, fr, sid) in brush_sl.iter() {
+                ui.slider(12.0, sy, iw, label, val, *fr, accent, *sid);
                 sy += 25.0 + 12.0;
             }
             y += 12.0 + 3.0 * 25.0 + 2.0 * 12.0 + 12.0;
@@ -6162,7 +6186,7 @@ impl State {
             ui.header(hx, y, hwid, "Subdivision", None, 12.0);
             y += 26.0 + 12.0;
             let lf = (self.lmax as f32 / MAX_LEVEL as f32).max(0.04);
-            ui.slider(ix, y, iwr, "Max level", &format!("{} / {}", self.lmax, MAX_LEVEL), lf, accent);
+            ui.slider(ix, y, iwr, "Max level", &format!("{} / {}", self.lmax, MAX_LEVEL), lf, accent, ui_slider_bind::SliderId::MaxLevel);
             y += 25.0 + 10.0;
             let bw2 = (iwr - 4.0) / 2.0;
             ui.button(ix, y, bw2, 31.0, "Subdiv +", theme::WIDGET, Some(theme::WIDGET_OUTLINE), txt, 12.0, Action::SubdivUp);
@@ -6174,7 +6198,7 @@ impl State {
             ui.header(hx, y, hwid, "Level of detail", None, 12.0);
             y += 26.0 + 12.0;
             let lod_px = self.target_px * self.lod_scale;
-            ui.slider(ix, y, iwr, "LOD target", &format!("{:.1} px", lod_px), lod_px / 20.0, accent);
+            ui.slider(ix, y, iwr, "LOD target", &format!("{:.1} px", lod_px), lod_px / 20.0, accent, ui_slider_bind::SliderId::LodTarget);
             y += 25.0 + 10.0;
             ui.toggle(ix, y, iwr, "LOD", self.lod, Action::ToggleLod, accent);
             y += 30.0;
@@ -6372,6 +6396,7 @@ impl State {
 
         let mut ov = ui.ov;
         self.buttons = ui.buttons;
+        self.slider_rects = ui.sliders;
         ov.v.truncate(OVERLAY_CAP);
         self.queue.write_buffer(&self.overlay_buf, 0, bytemuck::cast_slice(&ov.v));
         {
@@ -6757,6 +6782,11 @@ impl ApplicationHandler for App {
                         KeyCode::BracketRight => s.brush_scr = (s.brush_scr * 1.15).min(0.5),
                         KeyCode::Comma => s.target_px = (s.target_px / 1.25).max(0.5),
                         KeyCode::Period => s.target_px = (s.target_px * 1.25).min(32.0),
+                        KeyCode::Escape if s.slider_drag.is_some() => {
+                            if let Some((id, _, v0, _)) = s.slider_drag.take() {
+                                s.set_slider(id, v0);
+                            }
+                        }
                         KeyCode::Escape => el.exit(),
                         _ => {}
                     }
@@ -6767,13 +6797,17 @@ impl ApplicationHandler for App {
                 match button {
                     MouseButton::Left => {
                         if pressed {
-                            if let Some(a) = s.hit(s.mouse) {
+                            if let Some((x, _, w, _, id)) = ui_slider_bind::hit(&s.slider_rects, s.mouse) {
+                                s.slider_drag = Some((id, s.mouse.0, s.slider_val(id), w.max(1.0)));
+                                let _ = x;
+                            } else if let Some(a) = s.hit(s.mouse) {
                                 s.apply(a);
                             } else if s.in_vp(s.mouse) {
                                 s.left = true;
                             }
                         } else {
                             s.left = false;
+                            s.slider_drag = None;
                         }
                     }
                     MouseButton::Right => s.right = pressed && s.in_vp(s.mouse),
@@ -6785,6 +6819,12 @@ impl ApplicationHandler for App {
                 let (nx, ny) = (position.x as f32, position.y as f32);
                 let (dx, dy) = (nx - s.mouse.0, ny - s.mouse.1);
                 s.mouse = (nx, ny);
+                if let Some((id, x0, v0, w)) = s.slider_drag {
+                    let v = ui_slider_bind::drag_value(id, v0, nx - x0, w, s.ctrl, s.shift, MAX_LEVEL);
+                    s.set_slider(id, v);
+                    s.redraw = 8;
+                    return;
+                }
                 let tool = s.sculpt || s.deform;
                 let mode = drag_nav::drag_mode(drag_nav::Buttons { left: s.left, right: s.right, mid: s.mid }, s.shift, s.ctrl, tool);
                 match mode {

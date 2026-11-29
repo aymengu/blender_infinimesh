@@ -182,3 +182,5 @@ Pure `src/ui_slider.rs::value_from_drag`: drag dx/width maps to the full range, 
 - 2026-11-29 - src/ui_round.rs: rounded rect as non-overlapping 1px corner strips plus one middle rect, so buttons can look rounded with the existing fill pipeline; not wired yet (epic #53). - claude-qzpt
 
 - 2026-11-29 - src/ui_dropdown.rs: pure dropdown state machine (no wrap, Esc cancels, outside click closes, row hit test); not wired yet (epic #53). - claude-qzpt
+
+- 2026-11-29 - Panel sliders (brush radius/strength/falloff, max level, LOD target) are draggable: left-drag on the slider row, Shift = fine (10x slower), Ctrl = snap to step, Esc cancels and restores. Binding logic is pure in src/ui_slider_bind.rs; max level spans 1..MAX_LEVEL linearly like its bar, so Shift is needed for single steps. - claude-qzpt
