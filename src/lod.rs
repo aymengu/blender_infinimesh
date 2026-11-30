@@ -439,3 +439,43 @@ mod hiz_slack_tests {
         assert_eq!(hiz_motion_slack(-3.0, -1.0, 5.0, 5.0), 0.0);
     }
 }
+
+/// Fraction of Hi-Z-tested patches that phase 1 rejected, or None when nothing was tested. Counts are clamped so the result is in [0, 1].
+#[allow(dead_code)]
+pub(crate) fn phase2_reject_fraction(tested: u32, rejected: u32) -> Option<f32> {
+    if tested == 0 {
+        None
+    } else {
+        Some(rejected.min(tested) as f32 / tested as f32)
+    }
+}
+
+/// HUD text: `hiz rej 37.5% retest +12`, or `hiz rej n/a` when nothing was tested. `retested_visible` = rejected patches that
+/// phase 2 found visible after the Hi-Z rebuild (the popping phase 1 alone would cause). Pure; not wired.
+#[allow(dead_code)]
+pub(crate) fn phase2_reject_line(tested: u32, rejected: u32, retested_visible: u32) -> String {
+    match phase2_reject_fraction(tested, rejected) {
+        Some(f) => format!("hiz rej {:.1}% retest +{}", f * 100.0, retested_visible),
+        None => "hiz rej n/a".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod phase2_line_tests {
+    use super::*;
+
+    #[test]
+    fn fraction_cases() {
+        assert_eq!(phase2_reject_fraction(0, 5), None);
+        assert_eq!(phase2_reject_fraction(8, 3), Some(0.375));
+        assert_eq!(phase2_reject_fraction(4, 9), Some(1.0));
+        assert_eq!(phase2_reject_fraction(10, 0), Some(0.0));
+    }
+
+    #[test]
+    fn line_cases() {
+        assert_eq!(phase2_reject_line(0, 0, 0), "hiz rej n/a");
+        assert_eq!(phase2_reject_line(8, 3, 12), "hiz rej 37.5% retest +12");
+        assert_eq!(phase2_reject_line(4, 9, 0), "hiz rej 100.0% retest +0");
+    }
+}
