@@ -479,3 +479,60 @@ mod phase2_line_tests {
         assert_eq!(phase2_reject_line(4, 9, 0), "hiz rej 100.0% retest +0");
     }
 }
+
+/// Adaptive phase-2 switch with hysteresis. `signal` = max(camera speed, recent popping score) in any consistent unit.
+/// Turns on above `on_thresh`, off below `off_thresh` (`off_thresh <= on_thresh`; swapped values are reordered),
+/// and keeps `on` inside the band. A non-finite signal keeps the state. Pure; not wired.
+#[allow(dead_code)]
+pub(crate) fn phase2_next(on: bool, signal: f32, on_thresh: f32, off_thresh: f32) -> bool {
+    if !signal.is_finite() || !on_thresh.is_finite() || !off_thresh.is_finite() {
+        return on;
+    }
+    let (lo, hi) = if off_thresh <= on_thresh { (off_thresh, on_thresh) } else { (on_thresh, off_thresh) };
+    if signal > hi {
+        true
+    } else if signal < lo {
+        false
+    } else {
+        on
+    }
+}
+
+#[cfg(test)]
+mod phase2_adapt_tests {
+    use super::*;
+
+    #[test]
+    fn switches_at_thresholds() {
+        assert!(phase2_next(false, 2.0, 1.0, 0.5));
+        assert!(!phase2_next(true, 0.2, 1.0, 0.5));
+    }
+
+    #[test]
+    fn keeps_state_in_band_and_at_edges() {
+        assert!(phase2_next(true, 0.7, 1.0, 0.5));
+        assert!(!phase2_next(false, 0.7, 1.0, 0.5));
+        assert!(!phase2_next(false, 1.0, 1.0, 0.5));
+        assert!(phase2_next(true, 0.5, 1.0, 0.5));
+    }
+
+    #[test]
+    fn no_chatter_on_noisy_signal() {
+        let mut on = false;
+        let mut flips = 0;
+        for s in [0.4f32, 0.9, 0.6, 0.95, 0.7, 0.55, 0.8] {
+            let n = phase2_next(on, s, 1.0, 0.5);
+            flips += (n != on) as u32;
+            on = n;
+        }
+        assert_eq!(flips, 0);
+    }
+
+    #[test]
+    fn bad_input_and_swapped_thresholds() {
+        assert!(phase2_next(true, f32::NAN, 1.0, 0.5));
+        assert!(!phase2_next(false, 5.0, f32::NAN, 0.5));
+        assert!(phase2_next(false, 2.0, 0.5, 1.0));
+        assert!(!phase2_next(true, 0.1, 0.5, 1.0));
+    }
+}
