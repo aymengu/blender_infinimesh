@@ -380,3 +380,92 @@ pub(crate) fn mpz_decode(b: &[u8]) -> Option<MpzData> {
         noise: flags & 1 != 0,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn f16_to_f32(h: u16) -> f32 {
+        let s = if h & 0x8000 != 0 { -1.0 } else { 1.0 };
+        let e = ((h >> 10) & 31) as i32;
+        let m = (h & 0x3ff) as f32;
+        match e {
+            0 => s * m * 2f32.powi(-24),
+            31 => if m == 0.0 { s * f32::INFINITY } else { f32::NAN },
+            _ => s * (1.0 + m / 1024.0) * 2f32.powi(e - 15),
+        }
+    }
+
+    #[test]
+    fn f16_exact_values() {
+        assert_eq!(f32_to_f16(0.0), 0x0000);
+        assert_eq!(f32_to_f16(1.0), 0x3c00);
+        assert_eq!(f32_to_f16(-2.0), 0xc000);
+        assert_eq!(f32_to_f16(0.5), 0x3800);
+        assert_eq!(f32_to_f16(65504.0), 0x7bff);
+    }
+
+    #[test]
+    fn f16_overflow_underflow_and_specials() {
+        assert_eq!(f32_to_f16(1e9), 0x7c00);
+        assert_eq!(f32_to_f16(-1e9), 0xfc00);
+        assert_eq!(f32_to_f16(f32::INFINITY), 0x7c00);
+        assert_eq!(f32_to_f16(1e-12), 0x0000);
+        assert_eq!(f32_to_f16(-1e-12), 0x8000);
+        assert_eq!(f32_to_f16(f32::NAN) & 0x7c00, 0x7c00);
+        assert_ne!(f32_to_f16(f32::NAN) & 0x03ff, 0);
+    }
+
+    #[test]
+    fn f16_round_trip_error_is_small() {
+        for v in [0.1f32, -0.37, 3.14159, 100.5, -1234.5, 0.0009] {
+            let r = f16_to_f32(f32_to_f16(v));
+            assert!((r - v).abs() <= v.abs() * 1.0e-3 + 1e-6, "{v} -> {r}");
+        }
+    }
+
+    #[test]
+    fn oct_round_trip_axes_and_diagonals() {
+        let dirs = [
+            Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y, Vec3::Z, -Vec3::Z,
+            Vec3::new(1.0, 1.0, 1.0).normalize(),
+            Vec3::new(-1.0, 2.0, -3.0).normalize(),
+            Vec3::new(0.3, -0.9, -0.1).normalize(),
+        ];
+        for n in dirs {
+            let e = oct_enc(n);
+            let d = oct_dec(e[0] as f32 / 32767.0, e[1] as f32 / 32767.0);
+            assert!((d - n).length() < 1e-3, "{n:?} -> {d:?}");
+        }
+    }
+
+    #[test]
+    fn oct_zero_vector_is_safe() {
+        assert_eq!(oct_enc(Vec3::ZERO), [0, 0]);
+        assert_eq!(oct_dec(0.0, 0.0), Vec3::Z);
+    }
+
+    #[test]
+    fn zigzag_and_varint_round_trip() {
+        for v in [0i64, 1, -1, 63, -64, 64, 1 << 40, -(1 << 40), i64::MAX, i64::MIN] {
+            assert_eq!(unzz(zz(v)), v);
+            let mut o = Vec::new();
+            put_var(&mut o, zz(v));
+            let mut r = Rd { b: &o, p: 0 };
+            assert_eq!(r.var().map(|u| unzz(u)), Some(v));
+            assert_eq!(r.left(), 0);
+        }
+        assert_eq!(zz(0), 0);
+        assert_eq!(zz(-1), 1);
+        assert_eq!(zz(1), 2);
+    }
+
+    #[test]
+    fn reader_rejects_truncated_input() {
+        let mut r = Rd { b: &[0x80], p: 0 };
+        assert_eq!(r.var(), None);
+        let mut r = Rd { b: &[1, 2, 3], p: 0 };
+        assert_eq!(r.u32(), None);
+        assert_eq!(Rd { b: &[1, 0], p: 0 }.u16(), Some(1));
+    }
+}
