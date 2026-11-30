@@ -46,6 +46,7 @@ mod shading_mode;
 mod obj;
 use obj::*;
 mod lod;
+mod disp_ref;
 use lod::*;
 mod view_nav;
 #[allow(dead_code)]
