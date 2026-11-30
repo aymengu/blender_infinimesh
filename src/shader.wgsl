@@ -22,6 +22,10 @@ struct VOut {
   @location(0) world: vec3<f32>,
   @location(1) @interpolate(flat) lodc: f32,
   @location(2) nrm: vec3<f32>,
+  @location(3) @interpolate(flat) pk0: u32,
+  @location(4) @interpolate(flat) pk1: u32,
+  @location(5) @interpolate(flat) pk2: u32,
+  @location(6) uvt: vec2<f32>,
 };
 
 fn noise_d(p: vec3<f32>) -> f32 {
@@ -261,6 +265,11 @@ fn vs_core(vi: u32, l: u32, ii: u32) -> VOut {
   o.pos = u.view_proj * vec4<f32>(p, 1.0);
   o.lodc = f32(l);
   o.nrm = gnrm;
+  // Pick record words (see PickId::pack in main.rs): pid | level << 26, tile x, tile y (24 bits each).
+  o.pk0 = pid | (l << 26u);
+  o.pk1 = inst.z & 0xFFFFFFu;
+  o.pk2 = inst.w & 0xFFFFFFu;
+  o.uvt = uvt;
   return o;
 }
 
@@ -284,4 +293,12 @@ fn fs(inp: VOut) -> @location(0) vec4<f32> {
     return vec4<f32>(heat(inp.lodc / 8.0), 1.0);
   }
   return vec4<f32>(base * diff + vec3<f32>(spec), 1.0);
+}
+
+// Id pass: writes [pid | level << 26, tx, ty, u8 | v8 << 8] to an Rgba32Uint target (PICK_NONE = w0 all ones is the clear
+// value, set by the pass). Not wired to a pipeline yet.
+@fragment
+fn fs_pick(inp: VOut) -> @location(0) vec4<u32> {
+  let q = vec2<u32>(clamp(inp.uvt, vec2<f32>(0.0), vec2<f32>(1.0)) * 255.0 + vec2<f32>(0.5));
+  return vec4<u32>(inp.pk0, inp.pk1, inp.pk2, q.x | (q.y << 8u));
 }
