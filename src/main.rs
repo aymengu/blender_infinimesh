@@ -52,6 +52,8 @@ mod page_pack;
 use lod::*;
 mod view_nav;
 #[allow(dead_code)]
+mod pick_ring;
+#[allow(dead_code)]
 mod ui_menu_layout;
 #[allow(dead_code)]
 mod ui_menu_items;
