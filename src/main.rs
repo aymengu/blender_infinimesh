@@ -79,6 +79,7 @@ mod ui_editor_type;
 #[allow(dead_code)]
 mod ui_nav_gizmo;
 #[allow(dead_code)]
+mod ui_menu_draw;
 mod ui_menubar;
 #[allow(dead_code)]
 mod ui_state;
@@ -3751,6 +3752,7 @@ struct State {
 
     buttons: Vec<Button>,
     slider_rects: Vec<ui_slider_bind::SliderRect>,
+    menu: ui_menu_draw::MenuState,
     slider_drag: Option<(ui_slider_bind::SliderId, f32, f32, f32)>, // id, start mouse x, start value, track width px
     mouse: (f32, f32),
     split: ui_area_split::AreaSplit,
@@ -4397,6 +4399,7 @@ impl State {
             have_prev: false,
             buttons: vec![],
             slider_rects: vec![],
+            menu: ui_menu_draw::MenuState::new(),
             slider_drag: None,
             vrect: (0.0, 0.0, size.width.max(1) as f32, size.height.max(1) as f32),
             alpha_rot: true,
@@ -6380,11 +6383,9 @@ impl State {
             ui.fill(0.0, menu_h - 1.0, ui_w, 1.0, brd, 1.0);
             ui.fill(12.0, 11.0, 10.0, 10.0, accent, 1.0);
             ui.textc(30.0, 16.0, 12.0, "INFINIMESH", txt);
-            let mut mx = 30.0 + ui.tw("INFINIMESH", 12.0) + 16.0;
-            for name in ["File", "Edit", "Sculpt", "View", "Export", "Help"] {
-                ui.textc(mx + 12.0, 16.0, 12.0, name, txt);
-                mx += ui.tw(name, 12.0) + 24.0;
-            }
+            let mx = 30.0 + ui.tw("INFINIMESH", 12.0) + 16.0;
+            let mpos = (self.mouse.0 / kui, self.mouse.1 / kui);
+            ui_menu_draw::draw(&mut ui, &mut self.menu, mx, menu_h, mpos);
             let gpu = self.gpu_name.clone();
             let gw = ui.tw(&gpu, 11.0);
             ui.textr(ui_w - 12.0, 16.0, 11.0, &gpu, dim);
@@ -6750,14 +6751,7 @@ impl ApplicationHandler for App {
                         KeyCode::KeyJ => s.apply(Action::ToggleBlend025),
                         KeyCode::KeyC => s.apply(Action::ToggleCull),
                         KeyCode::KeyR => s.cam = Camera::new(),
-                        KeyCode::Home => {
-                            let sp = s.mesh.cpu_pb.iter().map(|p| (p.center, p.radius));
-                            if let Some((c, r)) = view_frame::enclosing_sphere(sp) {
-                                let asp = s.config.width as f32 / (s.config.height as f32).max(1.0);
-                                s.cam.target = c;
-                                s.cam.dist = view_frame::fit_distance(r, FOV_Y, asp).clamp(MIN_SURF, 12.0);
-                            }
-                        }
+                        KeyCode::Home => s.menu_run(ui_menu_draw::Cmd::FrameAll),
                         KeyCode::Numpad1 | KeyCode::Numpad2 | KeyCode::Numpad3 | KeyCode::Numpad4 | KeyCode::Numpad6 | KeyCode::Numpad7 | KeyCode::Numpad8 => {
                             let n = match code {
                                 KeyCode::Numpad1 => 1,
@@ -6809,6 +6803,7 @@ impl ApplicationHandler for App {
                                 s.set_slider(id, v0);
                             }
                         }
+                        KeyCode::Escape if s.menu.bar.esc() != ui_menubar::Event::None => s.redraw = 2,
                         KeyCode::Escape => el.exit(),
                         _ => {}
                     }
@@ -6828,7 +6823,8 @@ impl ApplicationHandler for App {
                             let (lw, rw) = s.split.widths(uw, dl, dr);
                             let (mx, my) = (s.mouse.0 / k, s.mouse.1 / k);
                             let in_band = my >= 32.0 && my <= s.config.height as f32 / k - 26.0;
-                            if let (true, Some(e)) = (in_band, ui_area_split::AreaSplit::edge_at(mx, uw, lw, rw)) {
+                            if s.menu_press(k) {
+                            } else if let (true, Some(e)) = (in_band, ui_area_split::AreaSplit::edge_at(mx, uw, lw, rw)) {
                                 s.split.begin(e, mx, lw, rw);
                             } else if let Some((x, _, w, _, id)) = ui_slider_bind::hit(&s.slider_rects, s.mouse) {
                                 s.slider_drag = Some((id, s.mouse.0, s.slider_val(id), w.max(1.0)));
@@ -6853,6 +6849,7 @@ impl ApplicationHandler for App {
                 let (dx, dy) = (nx - s.mouse.0, ny - s.mouse.1);
                 s.mouse = (nx, ny);
                 s.redraw = s.redraw.max(2);
+                s.menu.hover((nx / (s.window.scale_factor() as f32).max(0.5), ny / (s.window.scale_factor() as f32).max(0.5)));
                 if s.split.dragging() {
                     let k = (s.window.scale_factor() as f32).max(0.5);
                     let uw = s.config.width as f32 / k;

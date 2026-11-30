@@ -53,6 +53,13 @@ pub fn pressed(rgb: u32) -> u32 {
     shade(rgb, -0.12)
 }
 
+/// Dropdown popup (Blender 6.0 UI.html `.mmn`): background, hover row, shortcut text, separator, text.
+pub const POPUP_BG: u32 = 0x1b1b1b;
+pub const POPUP_HOVER: u32 = 0x3d6fe0;
+pub const POPUP_SHORTCUT: u32 = 0x8c8c8c;
+pub const POPUP_SEP: u32 = 0x333333;
+pub const POPUP_TEXT: u32 = 0xe4e4e4;
+
 #[cfg(test)]
 mod tests {
     use super::*;
