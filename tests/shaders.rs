@@ -118,3 +118,16 @@ fn multi_instance_vertex_entry_exists_and_shares_the_core() {
     assert_eq!(src.matches("return vs_core(vi").count(), 2, "vs and vs_mi must both call vs_core");
     assert!(src.matches("lists[").count() == 1, "the lists decode must live only in vs_core");
 }
+
+#[test]
+fn fs_pick_writes_the_pick_id_record_layout() {
+    let src = include_str!("../src/shader.wgsl");
+    check("shader.wgsl", &format!("{}\n{}", COMMON, src));
+    let fp = &src[src.find("fn fs_pick(").unwrap()..];
+    assert!(fp.contains("@location(0) vec4<u32>"), "Rgba32Uint target");
+    assert!(fp.contains("vec4<u32>(inp.pk0, inp.pk1, inp.pk2, q.x | (q.y << 8u))"), "w3 = u8 | v8 << 8");
+    assert!(fp.contains("* 255.0 + vec2<f32>(0.5)"), "quantise like PickId::quantise");
+    let vs = &src[src.find("fn vs_core(").unwrap()..src.find("@fragment").unwrap()];
+    assert!(vs.contains("o.pk0 = pid | (l << 26u);"), "w0 = pid | level << 26");
+    assert!(vs.contains("o.pk1 = inst.z & 0xFFFFFFu;") && vs.contains("o.pk2 = inst.w & 0xFFFFFFu;"), "24-bit tile coords");
+}
