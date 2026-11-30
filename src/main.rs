@@ -49,6 +49,8 @@ mod lod;
 use lod::*;
 mod view_nav;
 #[allow(dead_code)]
+mod ui_menu_layout;
+#[allow(dead_code)]
 mod ui_menu_items;
 #[allow(dead_code)]
 mod ui_shading_pie;
