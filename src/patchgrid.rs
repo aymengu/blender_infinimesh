@@ -120,3 +120,90 @@ impl PatchGrid {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 6x6x6 lattice of unit-spaced patches with radius 0.4.
+    fn lattice() -> Vec<PatchCpu> {
+        let mut v = Vec::new();
+        for z in 0..6 {
+            for y in 0..6 {
+                for x in 0..6 {
+                    v.push(PatchCpu { center: Vec3::new(x as f32, y as f32, z as f32), radius: 0.4 });
+                }
+            }
+        }
+        v
+    }
+
+    fn brute(pb: &[PatchCpu], hit: Vec3, reach: f32) -> Vec<u32> {
+        (0..pb.len() as u32).filter(|&i| (pb[i as usize].center - hit).length() < reach + pb[i as usize].radius).collect()
+    }
+
+    #[test]
+    fn query_matches_brute_force() {
+        let pb = lattice();
+        let g = PatchGrid::build(&pb);
+        for (hit, reach) in [(Vec3::new(2.5, 2.5, 2.5), 1.2), (Vec3::new(0.0, 0.0, 0.0), 0.7), (Vec3::new(5.0, 3.0, 1.0), 2.0)] {
+            let mut out = Vec::new();
+            g.query(&pb, hit, reach, &mut out, usize::MAX);
+            out.sort_unstable();
+            assert_eq!(out, brute(&pb, hit, reach));
+        }
+    }
+
+    #[test]
+    fn query_has_no_duplicates() {
+        let pb = lattice();
+        let g = PatchGrid::build(&pb);
+        let mut out = Vec::new();
+        g.query(&pb, Vec3::splat(2.5), 10.0, &mut out, usize::MAX);
+        let n = out.len();
+        out.sort_unstable();
+        out.dedup();
+        assert_eq!(out.len(), n);
+        assert_eq!(n, pb.len());
+    }
+
+    #[test]
+    fn query_stops_just_past_cap() {
+        let pb = lattice();
+        let g = PatchGrid::build(&pb);
+        let mut out = Vec::new();
+        g.query(&pb, Vec3::splat(2.5), 10.0, &mut out, 5);
+        assert_eq!(out.len(), 6);
+    }
+
+    #[test]
+    fn far_hit_finds_nothing() {
+        let pb = lattice();
+        let g = PatchGrid::build(&pb);
+        let mut out = Vec::new();
+        g.query(&pb, Vec3::splat(100.0), 1.0, &mut out, usize::MAX);
+        assert!(out.is_empty());
+    }
+
+    #[test]
+    fn empty_grid_and_avg_radius() {
+        let g = PatchGrid::build(&[]);
+        let mut out = Vec::new();
+        g.query(&[], Vec3::ZERO, 1.0, &mut out, 10);
+        assert!(out.is_empty());
+        let g = PatchGrid::build(&lattice());
+        assert!((g.avg_r - 0.4).abs() < 1e-6);
+    }
+
+    #[test]
+    fn bounds_radius_covers_corners() {
+        let pos = [Vec3::new(0.0, 0.0, 0.0), Vec3::new(2.0, 0.0, 0.0), Vec3::new(2.0, 2.0, 0.0), Vec3::new(0.0, 2.0, 0.0)];
+        let nrm = [Vec3::Z; 4];
+        let quads = [[0u32, 1, 2, 3]];
+        let (gpu, cpu) = build_bounds(MeshRef { pos: &pos, nrm: &nrm, quads: &quads });
+        assert_eq!(cpu[0].center, Vec3::new(1.0, 1.0, 0.0));
+        assert!(cpu[0].radius >= 2f32.sqrt() * 1.25 - 1e-4);
+        assert_eq!(gpu[0].cone[2], 1.0);
+        assert!(gpu[0].cone[3].abs() < 1e-3);
+    }
+}
