@@ -393,3 +393,49 @@ mod queue_nodes_tests {
         assert_eq!(expected_nodes(10, -1.0, 2), 10);
     }
 }
+
+/// Extra depth margin (world units) when testing a sphere of `radius` at `dist` against LAST frame's Hi-Z after the camera moved
+/// `cam_move` (world units) and turned `cam_rot_rad`: depth can change by the translation, and a turn slides the sphere across
+/// Hi-Z texels by about rot * (dist + radius). Conservative (an upper bound), 0 when static, monotone in each input, and 0 for
+/// non-finite or negative inputs so a bad value never hides geometry. Pure; not wired.
+#[allow(dead_code)]
+pub(crate) fn hiz_motion_slack(cam_move: f32, cam_rot_rad: f32, dist: f32, radius: f32) -> f32 {
+    let ok = |v: f32| v.is_finite() && v > 0.0;
+    let mv = if ok(cam_move) { cam_move } else { 0.0 };
+    let rot = if ok(cam_rot_rad) { cam_rot_rad.min(std::f32::consts::PI) } else { 0.0 };
+    let d = if ok(dist) { dist } else { 0.0 };
+    let r = if ok(radius) { radius } else { 0.0 };
+    mv + rot * (d + r)
+}
+
+#[cfg(test)]
+mod hiz_slack_tests {
+    use super::*;
+
+    #[test]
+    fn static_camera_has_no_slack() {
+        assert_eq!(hiz_motion_slack(0.0, 0.0, 100.0, 5.0), 0.0);
+    }
+
+    #[test]
+    fn known_value() {
+        // 0.5 + 0.1 * (10 + 2) = 1.7
+        assert!((hiz_motion_slack(0.5, 0.1, 10.0, 2.0) - 1.7).abs() < 1e-6);
+    }
+
+    #[test]
+    fn monotone_in_each_input() {
+        let base = hiz_motion_slack(0.5, 0.1, 10.0, 2.0);
+        assert!(hiz_motion_slack(0.6, 0.1, 10.0, 2.0) > base);
+        assert!(hiz_motion_slack(0.5, 0.2, 10.0, 2.0) > base);
+        assert!(hiz_motion_slack(0.5, 0.1, 20.0, 2.0) > base);
+        assert!(hiz_motion_slack(0.5, 0.1, 10.0, 4.0) > base);
+    }
+
+    #[test]
+    fn bad_input_is_zero_contribution() {
+        assert_eq!(hiz_motion_slack(f32::NAN, f32::INFINITY, -1.0, f32::NAN), 0.0);
+        assert!(hiz_motion_slack(1.0, 100.0, 10.0, 0.0).is_finite());
+        assert_eq!(hiz_motion_slack(-3.0, -1.0, 5.0, 5.0), 0.0);
+    }
+}
