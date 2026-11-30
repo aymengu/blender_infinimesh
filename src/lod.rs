@@ -192,3 +192,34 @@ mod lod_boundary_tests {
         assert_eq!(tile_error_px(f32::INFINITY, 40, 24, 1.0), 0.0);
     }
 }
+
+/// Displacement texture taps per vertex: the classic path samples position + 4 tangent points (5 x 16 taps), the single-footprint
+/// analytic-gradient path one 4x4 footprint (16 taps). Pure helper for the HUD; not wired.
+#[allow(dead_code)]
+pub(crate) fn disp_taps_per_vertex(single_footprint: bool) -> u32 {
+    if single_footprint { 16 } else { 80 }
+}
+
+/// HUD text: `disp taps/vtx 80 (x1.0)` for the classic path, `disp taps/vtx 16 (x5.0 fewer)` for the single-footprint path.
+#[allow(dead_code)]
+pub(crate) fn disp_taps_hud_line(single_footprint: bool) -> String {
+    let t = disp_taps_per_vertex(single_footprint);
+    if single_footprint {
+        format!("disp taps/vtx {} (x{:.1} fewer)", t, 80.0 / t as f32)
+    } else {
+        format!("disp taps/vtx {} (x1.0)", t)
+    }
+}
+
+#[cfg(test)]
+mod disp_taps_hud_tests {
+    use super::*;
+
+    #[test]
+    fn taps_and_lines() {
+        assert_eq!(disp_taps_per_vertex(false), 80);
+        assert_eq!(disp_taps_per_vertex(true), 16);
+        assert_eq!(disp_taps_hud_line(false), "disp taps/vtx 80 (x1.0)");
+        assert_eq!(disp_taps_hud_line(true), "disp taps/vtx 16 (x5.0 fewer)");
+    }
+}
