@@ -1,11 +1,14 @@
 //! Dropdown geometry and item hit testing (pure logic; text widths are passed in).
 use crate::ui_menu_items::Item;
 
-pub(crate) const ROW_H: f32 = 22.0;
+// Values from the spec's #mn rules: row = 5px pad + 12px text + 5px pad, box = 1px border + 4px pad,
+// item side pad 12px, min-width 176px, gap 18px between label and shortcut.
+pub(crate) const ROW_H: f32 = 25.0;
+pub(crate) const PAD_Y: f32 = 5.0;
 pub(crate) const SEP_H: f32 = 7.0;
-pub(crate) const PAD_X: f32 = 12.0;
-pub(crate) const MIN_W: f32 = 120.0;
-pub(crate) const SHORTCUT_GAP: f32 = 24.0;
+pub(crate) const PAD_X: f32 = 17.0;
+pub(crate) const MIN_W: f32 = 176.0;
+pub(crate) const SHORTCUT_GAP: f32 = 18.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Dropdown {
@@ -22,7 +25,7 @@ pub(crate) struct Dropdown {
 pub(crate) fn layout(items: &[Item], widths: &[(f32, f32)], anchor_x: f32, bar_bottom: f32, win: (f32, f32)) -> Dropdown {
     let mut inner = 0.0f32;
     let mut rows = Vec::with_capacity(items.len());
-    let mut cur = bar_bottom;
+    let mut cur = bar_bottom + PAD_Y;
     for (i, it) in items.iter().enumerate() {
         match it {
             Item::Separator => {
@@ -39,7 +42,7 @@ pub(crate) fn layout(items: &[Item], widths: &[(f32, f32)], anchor_x: f32, bar_b
         }
     }
     let w = (inner + 2.0 * PAD_X).max(MIN_W);
-    let h = cur - bar_bottom;
+    let h = if rows.is_empty() { 0.0 } else { cur + PAD_Y - bar_bottom };
     let x = anchor_x.min(win.0 - w).max(0.0);
     let y = bar_bottom.min(win.1 - h).max(0.0);
     let dy = y - bar_bottom;
@@ -79,14 +82,14 @@ mod tests {
         let (its, w) = sample();
         let d = layout(&its, &w, 10.0, 32.0, (800.0, 600.0));
         assert_eq!(item_at(&d, &its, (20.0, 40.0)), Some(0));
-        assert_eq!(item_at(&d, &its, (20.0, 32.0 + ROW_H + SEP_H + 3.0)), Some(2));
+        assert_eq!(item_at(&d, &its, (20.0, 32.0 + PAD_Y + ROW_H + SEP_H + 3.0)), Some(2));
     }
 
     #[test]
     fn separator_skipped_and_outside_none() {
         let (its, w) = sample();
         let d = layout(&its, &w, 10.0, 32.0, (800.0, 600.0));
-        assert_eq!(item_at(&d, &its, (20.0, 32.0 + ROW_H + 2.0)), None);
+        assert_eq!(item_at(&d, &its, (20.0, 32.0 + PAD_Y + ROW_H + 2.0)), None);
         assert_eq!(item_at(&d, &its, (5.0, 40.0)), None);
         assert_eq!(item_at(&d, &its, (20.0, 10.0)), None);
         assert_eq!(item_at(&d, &its, (20.0, 32.0 + d.h)), None);
@@ -94,9 +97,10 @@ mod tests {
 
     #[test]
     fn width_grows_with_content_and_clamps_right_edge() {
-        let (its, w) = sample();
+        let (its, _) = sample();
+        let w = vec![(100.0, 60.0), (0.0, 0.0), (60.0, 0.0)];
         let d = layout(&its, &w, 790.0, 32.0, (800.0, 600.0));
-        assert!((d.w - (40.0 + SHORTCUT_GAP + 50.0 + 2.0 * PAD_X)).abs() < 1e-4);
+        assert!((d.w - (100.0 + SHORTCUT_GAP + 60.0 + 2.0 * PAD_X).max(MIN_W)).abs() < 1e-4);
         assert!((d.x + d.w - 800.0).abs() < 1e-4);
     }
 
