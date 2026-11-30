@@ -49,6 +49,8 @@ mod lod;
 use lod::*;
 mod view_nav;
 #[allow(dead_code)]
+mod view_numpad_move;
+#[allow(dead_code)]
 mod view_anim;
 #[allow(dead_code)]
 mod view_proj_toggle;
