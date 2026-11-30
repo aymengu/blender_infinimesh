@@ -151,3 +151,66 @@ mod tile_lru_tests {
         assert_eq!(pick_victims(&[9, 2, 4], &[true], 2), vec![1, 2]);
     }
 }
+
+/// Smallest and default largest tile resolution (cells per edge).
+pub(crate) const TILE_RES_MIN: u32 = 8;
+
+/// Cells per edge for a tile whose patch covers about `patch_px` pixels across: the smallest power of two >= patch_px,
+/// clamped to [TILE_RES_MIN, max_res] (`max_res` itself is rounded down to a power of two, at least TILE_RES_MIN).
+/// Non-finite or non-positive sizes give the minimum. Monotone in `patch_px`. Pure; not wired.
+pub(crate) fn tile_res_tier(patch_px: f32, max_res: u32) -> u32 {
+    let max = if max_res < TILE_RES_MIN { TILE_RES_MIN } else { 1u32 << (31 - max_res.leading_zeros()) };
+    if !patch_px.is_finite() || patch_px <= 0.0 {
+        return TILE_RES_MIN;
+    }
+    let want = if patch_px >= max as f32 { max } else { (patch_px.ceil() as u32).next_power_of_two() };
+    want.clamp(TILE_RES_MIN, max)
+}
+
+/// f16 texels one tile of `res` cells per edge occupies: (res+1)^2 rounded up to even (two texels per u32), as the shader's
+/// `tile * ((s*s+1) & ~1)` layout.
+pub(crate) fn tile_texels(res: u32) -> u64 {
+    let s = res as u64 + 1;
+    (s * s + 1) & !1
+}
+
+#[cfg(test)]
+mod tile_tier_tests {
+    use super::*;
+
+    #[test]
+    fn powers_of_two_and_clamps() {
+        assert_eq!(tile_res_tier(1.0, 256), 8);
+        assert_eq!(tile_res_tier(9.0, 256), 16);
+        assert_eq!(tile_res_tier(16.0, 256), 16);
+        assert_eq!(tile_res_tier(100.0, 256), 128);
+        assert_eq!(tile_res_tier(5000.0, 256), 256);
+        assert_eq!(tile_res_tier(100.0, 100), 64);
+        assert_eq!(tile_res_tier(100.0, 2), 8);
+    }
+
+    #[test]
+    fn monotone_in_size() {
+        let mut prev = 0;
+        for i in 0..2000 {
+            let t = tile_res_tier(i as f32 * 0.37, 256);
+            assert!(t >= prev && t.is_power_of_two());
+            prev = t;
+        }
+    }
+
+    #[test]
+    fn bad_input_gives_minimum() {
+        assert_eq!(tile_res_tier(f32::NAN, 256), 8);
+        assert_eq!(tile_res_tier(-4.0, 256), 8);
+        assert_eq!(tile_res_tier(f32::INFINITY, 256), 8);
+    }
+
+    #[test]
+    fn texel_counts_match_shader_layout() {
+        assert_eq!(tile_texels(256), 66_050);
+        assert_eq!(tile_texels(8), 82);
+        assert_eq!(tile_texels(16) % 2, 0);
+        assert!(tile_texels(8) < tile_texels(256) / 100);
+    }
+}
