@@ -48,6 +48,8 @@ use obj::*;
 mod lod;
 use lod::*;
 mod view_nav;
+#[allow(dead_code)]
+mod view_proj_toggle;
 mod view_frame;
 #[allow(dead_code)]
 mod ui_rows;
