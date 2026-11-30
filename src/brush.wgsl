@@ -14,6 +14,10 @@ struct B {
 @group(0) @binding(5) var<storage, read> plist: array<u32>;
 @group(0) @binding(6) var alpha: texture_2d<f32>;
 @group(0) @binding(7) var<storage, read> ptable: array<u32>;
+// Stroke dirty bitmap (undo journal): per tile n*n bits, n = (d + 16) / 16 blocks of 16x16 texels, row-major (by * n + bx), words
+// padded per tile to ceil(n*n / 32). Same order as DirtyBlocks in main.rs. Declared only: not referenced by `brush` yet, so the
+// current pipeline layout stays valid until the journal toggle wires it.
+@group(0) @binding(8) var<storage, read_write> dirty: array<atomic<u32>>;
 
 fn alpha_at(uv: vec2<f32>, n: u32) -> f32 {
   let dim = vec2<i32>(textureDimensions(alpha));
@@ -160,4 +164,19 @@ fn brush(@builtin(workgroup_id) wg: vec3<u32>, @builtin(local_invocation_index) 
     }
   }
   atomicMax(&dmax[pid], bitcast<u32>(abs(v)));
+}
+
+const DIRTY_BLOCK: u32 = 16u;
+
+// (word index, bit mask) of the dirty bit for texel (tx, ty) of `tile` with tile resolution d.
+fn dirty_bit(tile: u32, tx: u32, ty: u32, d: u32) -> vec2<u32> {
+  let n = (d + DIRTY_BLOCK) / DIRTY_BLOCK;
+  let bi = (ty / DIRTY_BLOCK) * n + tx / DIRTY_BLOCK;
+  let wpt = (n * n + 31u) / 32u;
+  return vec2<u32>(tile * wpt + bi / 32u, 1u << (bi & 31u));
+}
+
+fn mark_dirty(tile: u32, tx: u32, ty: u32, d: u32) {
+  let w = dirty_bit(tile, tx, ty, d);
+  atomicOr(&dirty[w.x], w.y);
 }
