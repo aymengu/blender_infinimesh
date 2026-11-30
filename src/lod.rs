@@ -162,3 +162,33 @@ pub(crate) fn next_lod_scale_v2(scale: f32, drawn_quads: f64, gpu_ms: f32, p: &B
     let f = (r.max(1e-6) / centre).sqrt() as f32;
     (scale * f.clamp(p.max_refine, p.max_coarsen)).clamp(1.0, 4096.0)
 }
+
+#[cfg(test)]
+mod lod_boundary_tests {
+    use super::*;
+
+    #[test]
+    fn hysteresis_band_edges() {
+        // prev 5, band 0.5: kept for 3.5 < want <= 5.5, otherwise ceil(want).
+        assert_eq!(level_with_hysteresis(5, 5.5, 0.5, 24), 5);
+        assert_eq!(level_with_hysteresis(5, 3.51, 0.5, 24), 5);
+        assert_eq!(level_with_hysteresis(5, 3.5, 0.5, 24), 4);
+        assert_eq!(level_with_hysteresis(5, 5.51, 0.5, 24), 6);
+    }
+
+    #[test]
+    fn hysteresis_cap_and_prev_clamp() {
+        assert_eq!(level_with_hysteresis(30, 40.0, 0.3, 12), 12);
+        assert_eq!(level_with_hysteresis(0, 0.0, 0.0, 0), 0);
+        assert_eq!(level_with_hysteresis(9, 2.2, 0.0, 24), 3);
+    }
+
+    #[test]
+    fn tile_error_known_values_and_clamp() {
+        // seg = 64 / 2^2 = 16 px, error = 0.01 * 256 / 8 = 0.32.
+        assert!((tile_error_px(64.0, 2, 24, 0.01) - 0.32).abs() < 1e-6);
+        assert_eq!(tile_error_px(64.0, 2, 24, -1.0), 0.0);
+        assert!(tile_error_px(64.0, 29, 40, 1.0).is_finite());
+        assert_eq!(tile_error_px(f32::INFINITY, 40, 24, 1.0), 0.0);
+    }
+}
