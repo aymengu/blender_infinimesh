@@ -131,3 +131,15 @@ fn fs_pick_writes_the_pick_id_record_layout() {
     assert!(vs.contains("o.pk0 = pid | (l << 26u);"), "w0 = pid | level << 26");
     assert!(vs.contains("o.pk1 = inst.z & 0xFFFFFFu;") && vs.contains("o.pk2 = inst.w & 0xFFFFFFu;"), "24-bit tile coords");
 }
+
+#[test]
+fn brush_dirty_bitmap_matches_dirty_blocks_layout() {
+    let src = include_str!("../src/brush.wgsl");
+    check("brush.wgsl", &format!("{}\n{}", COMMON, src));
+    assert!(src.contains("const DIRTY_BLOCK: u32 = 16u;"), "block size = DIRTY_BLOCK in main.rs");
+    assert!(src.contains("let n = (d + DIRTY_BLOCK) / DIRTY_BLOCK;"), "n = ceil((d+1)/16)");
+    assert!(src.contains("(ty / DIRTY_BLOCK) * n + tx / DIRTY_BLOCK"), "row-major block index");
+    assert!(src.contains("atomicOr(&dirty[w.x], w.y)"));
+    let b = &src[src.find("fn brush(").unwrap()..src.find("const DIRTY_BLOCK").unwrap()];
+    assert!(!b.contains("dirty"), "brush entry must not reference the unbound dirty buffer yet");
+}
