@@ -41,6 +41,39 @@ pub(crate) fn disp_tile(tile: &[f32], d: u32, sc: f32, uv: [f32; 2]) -> f32 {
     ) * sc
 }
 
+/// d/dt of `cr4`.
+pub(crate) fn cr4_d(p0: f32, p1: f32, p2: f32, p3: f32, t: f32) -> f32 {
+    0.5 * (p2 - p0 + t * (2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) + t * 3.0 * (3.0 * (p1 - p2) + p3 - p0)))
+}
+
+/// Taps of `disp_grad`: one 4x4 footprint, shared by value and both derivatives (the shader's position + 4 tangent samples cost 5 x 16).
+pub(crate) const GRAD_TAPS: u32 = 16;
+
+/// (value, d/du, d/dv) of `disp_tile` at `uv`, all scaled by `sc`, from one 4x4 footprint. Derivatives are per unit uv
+/// (cell-space derivative times `d`). Analytic: exact derivative of the interpolant, so no epsilon and no extra taps.
+pub(crate) fn disp_grad(tile: &[f32], d: u32, sc: f32, uv: [f32; 2]) -> (f32, f32, f32) {
+    let df = d as f32;
+    let fx = uv[0] * df;
+    let fy = uv[1] * df;
+    let x0 = (fx as u32).min(d - 1);
+    let y0 = (fy as u32).min(d - 1);
+    let tx = fx - x0 as f32;
+    let ty = fy - y0 as f32;
+    let (di, xi, yi) = (d as i32, x0 as i32, y0 as i32);
+    let mut rv = [0.0f32; 4];
+    let mut rd = [0.0f32; 4];
+    for k in 0..4 {
+        let y = yi - 1 + k as i32;
+        let (a, b, c, e) = (dtex(tile, xi - 1, y, di), dtex(tile, xi, y, di), dtex(tile, xi + 1, y, di), dtex(tile, xi + 2, y, di));
+        rv[k] = cr4(a, b, c, e, tx);
+        rd[k] = cr4_d(a, b, c, e, tx);
+    }
+    let v = cr4(rv[0], rv[1], rv[2], rv[3], ty) * sc;
+    let du = cr4(rd[0], rd[1], rd[2], rd[3], ty) * sc * df;
+    let dv = cr4_d(rv[0], rv[1], rv[2], rv[3], ty) * sc * df;
+    (v, du, dv)
+}
+
 #[cfg(test)]
 mod disp_ref_tests {
     use super::*;
@@ -93,5 +126,29 @@ mod disp_ref_tests {
         assert_eq!(cr4(1.0, 2.0, 3.0, 4.0, 0.0), 2.0);
         assert!((cr4(1.0, 2.0, 3.0, 4.0, 1.0) - 3.0).abs() < 1e-6);
         assert_eq!(TAPS_PER_SAMPLE, 16);
+    }
+
+    #[test]
+    fn disp_grad_matches_value_and_central_differences() {
+        let d = 16;
+        let t = tile_from(d, |x, y| (x * 0.37).sin() * 0.5 + (y * 0.21).cos() * 0.3 + x * y * 0.002);
+        let h = 1e-3f32;
+        for (u, v) in [(0.23f32, 0.41f32), (0.5, 0.5), (0.77, 0.12), (0.31, 0.93)] {
+            let (val, du, dv) = disp_grad(&t, d, 1.5, [u, v]);
+            assert!((val - disp_tile(&t, d, 1.5, [u, v])).abs() < 1e-6);
+            let fu = (disp_tile(&t, d, 1.5, [u + h, v]) - disp_tile(&t, d, 1.5, [u - h, v])) / (2.0 * h);
+            let fv = (disp_tile(&t, d, 1.5, [u, v + h]) - disp_tile(&t, d, 1.5, [u, v - h])) / (2.0 * h);
+            assert!((du - fu).abs() < 1e-2 * (1.0 + fu.abs()), "du {du} vs {fu}");
+            assert!((dv - fv).abs() < 1e-2 * (1.0 + fv.abs()), "dv {dv} vs {fv}");
+        }
+    }
+
+    #[test]
+    fn disp_grad_of_linear_ramp_is_constant() {
+        let d = 8;
+        let t = tile_from(d, |x, y| 0.5 * x - 0.25 * y);
+        let (_, du, dv) = disp_grad(&t, d, 1.0, [0.4, 0.6]);
+        assert!((du - 0.5 * d as f32).abs() < 1e-3 && (dv + 0.25 * d as f32).abs() < 1e-3);
+        assert_eq!(GRAD_TAPS * 5, 80);
     }
 }
