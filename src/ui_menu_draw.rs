@@ -227,7 +227,7 @@ pub(crate) fn draw(ui: &mut Ui, menu: &mut MenuState, x0: f32, bar_h: f32, mouse
                 }
                 let cy = r.y + r.h / 2.0;
                 ui.textc(rx + 20.0, cy, fs, label, if hot { theme::TEXT_SEL } else { txt });
-                ui.textr(rx + rw - 12.0, cy, fs, shortcut, if hot { 0xd6e0ff } else { theme::POPUP_SHORTCUT });
+                ui.textr(rx + rw - 12.0, cy, fs, shortcut, if hot { theme::POPUP_SHORTCUT_HOT } else { theme::POPUP_SHORTCUT });
             }
         }
     }
