@@ -125,6 +125,51 @@ fn tang(pid: u32, tile: u32, sc: f32, a: vec2<f32>, b: vec2<f32>) -> vec3<f32> {
 }
 
 
+fn cr4d(p0: f32, p1: f32, p2: f32, p3: f32, t: f32) -> f32 {
+  return 0.5 * (p2 - p0 + t * (2.0 * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) + t * 3.0 * (3.0 * (p1 - p2) + p3 - p0)));
+}
+
+// (value, d/du, d/dv) of disp_tile from ONE 4x4 footprint (16 taps), scaled by sc. CPU mirror: src/disp_ref.rs disp_grad.
+fn disp_grad(tile: u32, sc: f32, uv: vec2<f32>) -> vec3<f32> {
+  let d = u32(u.cfg0.z);
+  let s = d + 1u;
+  let fx = uv.x * f32(d);
+  let fy = uv.y * f32(d);
+  let x0 = min(u32(fx), d - 1u);
+  let y0 = min(u32(fy), d - 1u);
+  let tx = fx - f32(x0);
+  let ty = fy - f32(y0);
+  let b = tile * ((s * s + 1u) & ~1u);
+  let di = i32(d);
+  let xi = i32(x0);
+  let yi = i32(y0);
+  var rv = vec4<f32>(0.0);
+  var rd = vec4<f32>(0.0);
+  for (var k = 0; k < 4; k = k + 1) {
+    let y = yi - 1 + k;
+    let a = dtex(b, xi - 1, y, di);
+    let c = dtex(b, xi, y, di);
+    let e = dtex(b, xi + 1, y, di);
+    let g = dtex(b, xi + 2, y, di);
+    rv[k] = cr4(a, c, e, g, tx);
+    rd[k] = cr4d(a, c, e, g, tx);
+  }
+  let df = f32(d);
+  return vec3<f32>(cr4(rv.x, rv.y, rv.z, rv.w, ty), cr4(rd.x, rd.y, rd.z, rd.w, ty) * df, cr4d(rv.x, rv.y, rv.z, rv.w, ty) * df) * sc;
+}
+
+// Tangent along one uv axis with the displacement derivative taken from `g` (no extra texel taps).
+fn tang_g(pid: u32, a: vec2<f32>, b: vec2<f32>, dd: f32, dgrad: f32, n0: vec3<f32>) -> vec3<f32> {
+  let pa = eval_pos_u(pid, a);
+  let pb = eval_pos_u(pid, b);
+  var dn = 0.0;
+  if (u.cfg1.x > 0.5) {
+    dn = u.cfg1.y * (noise_d(pa) - noise_d(pb));
+  }
+  let span = (a.x - b.x) + (a.y - b.y);
+  return (pa - pb) + (eval_nrm(pid, a) - eval_nrm(pid, b)) * dd + n0 * (dgrad * span + dn);
+}
+
 // Default path: level from the per-level uniform (dynamic offset), slot = instance index.
 @vertex
 fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
@@ -180,16 +225,34 @@ fn vs_core(vi: u32, l: u32, ii: u32) -> VOut {
   let pos = eval_pos_u(pid, uv);
   let n = eval_nrm(pid, uv);
   var dd = 0.0;
+  var g = vec3<f32>(0.0);
+  let one = u.cfg4.y > 0.5;
   if (tile != 0xFFFFFFFFu) {
-    dd = disp_tile(tile, sc, uv);
+    if (one) {
+      g = disp_grad(tile, sc, uv);
+      dd = g.x;
+    } else {
+      dd = disp_tile(tile, sc, uv);
+    }
   }
   if (u.cfg1.x > 0.5) {
     dd = dd + u.cfg1.y * noise_d(pos);
   }
   let p = pos + n * dd;
   let eps = 3.0 / f32(u32(u.cfg0.z));
-  let tu = unit_safe(tang(pid, tile, sc, vec2<f32>(min(uv.x + eps, 1.0), uv.y), vec2<f32>(max(uv.x - eps, 0.0), uv.y)));
-  let tv = unit_safe(tang(pid, tile, sc, vec2<f32>(uv.x, min(uv.y + eps, 1.0)), vec2<f32>(uv.x, max(uv.y - eps, 0.0))));
+  let ua = vec2<f32>(min(uv.x + eps, 1.0), uv.y);
+  let ub = vec2<f32>(max(uv.x - eps, 0.0), uv.y);
+  let va = vec2<f32>(uv.x, min(uv.y + eps, 1.0));
+  let vb = vec2<f32>(uv.x, max(uv.y - eps, 0.0));
+  var tu: vec3<f32>;
+  var tv: vec3<f32>;
+  if (one) {
+    tu = unit_safe(tang_g(pid, ua, ub, dd, g.y, n));
+    tv = unit_safe(tang_g(pid, va, vb, dd, g.z, n));
+  } else {
+    tu = unit_safe(tang(pid, tile, sc, ua, ub));
+    tv = unit_safe(tang(pid, tile, sc, va, vb));
+  }
   let cr = cross(tu, tv);
   let gnrm = select(n, cr * inverseSqrt(max(dot(cr, cr), 1e-30)), dot(cr, cr) > 1e-30);
 
