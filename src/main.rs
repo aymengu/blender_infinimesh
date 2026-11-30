@@ -3238,6 +3238,8 @@ struct Ui {
     srgb: bool,
     buttons: Vec<Button>,
     sliders: Vec<ui_slider_bind::SliderRect>,
+    mouse: (f32, f32),
+    down: bool,
 }
 
 impl Ui {
@@ -3413,6 +3415,9 @@ impl Ui {
     }
 
     fn button(&mut self, x: f32, y: f32, w: f32, h: f32, label: &str, bg: u32, border: Option<u32>, fg: u32, fs: f32, a: Action) {
+        let k = self.k;
+        let over = self.mouse.0 >= x * k && self.mouse.0 < (x + w) * k && self.mouse.1 >= y * k && self.mouse.1 < (y + h) * k;
+        let bg = if over && self.down { theme::pressed(bg) } else if over { theme::hover(bg) } else { bg };
         match border {
             Some(b) => {
                 self.fill(x, y, w, h, b, 1.0);
@@ -5975,6 +5980,8 @@ impl State {
             srgb: self.config.format.is_srgb(),
             buttons: Vec::new(),
             sliders: Vec::new(),
+            mouse: self.mouse,
+            down: self.left,
         };
         let accent = theme::ACCENT;
         let txt = theme::TEXT;
@@ -6845,6 +6852,7 @@ impl ApplicationHandler for App {
                 let (nx, ny) = (position.x as f32, position.y as f32);
                 let (dx, dy) = (nx - s.mouse.0, ny - s.mouse.1);
                 s.mouse = (nx, ny);
+                s.redraw = s.redraw.max(2);
                 if s.split.dragging() {
                     let k = (s.window.scale_factor() as f32).max(0.5);
                     let uw = s.config.width as f32 / k;
