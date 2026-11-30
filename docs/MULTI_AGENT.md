@@ -1,3 +1,5 @@
+> **INACTIVE: `scripts/SOLO_MODE` exists (owner decision). One agent, follows the owner's instructions. Rules below apply only if SOLO_MODE is removed.**
+
 # Multi-agent rules (2-3+ Claudes at the same time)
 
 These add to `AGENTS.md` and `docs/FAILSAFE.md`; they never relax them. Goal: agents never overwrite, duplicate or block each other.
