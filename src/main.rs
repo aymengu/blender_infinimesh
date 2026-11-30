@@ -1062,6 +1062,7 @@ enum Action {
     ToggleVsync,
     ToggleCtrlV2,
     ToggleSageCaps,
+    ToggleJournalUndo,
     ToggleBlend025,
     ToggleDispOne,
     CycleSageMode,
@@ -1175,6 +1176,7 @@ mod bench;
 mod caps;
 mod gpu_timer;
 mod sage_caps;
+mod stroke_journal;
 
 #[cfg(test)]
 mod pass_times_tests {
@@ -3758,6 +3760,10 @@ struct State {
     undo: UndoBook,
     pending_undo: Vec<(u32, u32)>,
     pending_restore: Vec<(u32, u32)>,
+    journal_on: bool,
+    journal: stroke_journal::StrokeJournal,
+    journal_buf: Option<wgpu::Buffer>,
+    pending_journal: Vec<stroke_journal::JournalCopy>,
 
     prev_vp: Mat4,
     prev_p: (f32, f32),
@@ -4277,6 +4283,7 @@ impl State {
         };
         let page = vec![NO_TILE; mesh.patch_count as usize];
         let undo_tw = tile_bytes(mesh.disp_res) as u64;
+        let journal_d = mesh.disp_res;
         let undo_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("undo"),
             size: UNDO_SLOTS as u64 * undo_tw,
@@ -4408,6 +4415,10 @@ impl State {
             undo: UndoBook::new(UNDO_SLOTS),
             pending_undo: Vec::new(),
             pending_restore: Vec::new(),
+            journal_on: false,
+            journal: stroke_journal::StrokeJournal::new(stroke_journal::JOURNAL_BUDGET, journal_d),
+            journal_buf: None,
+            pending_journal: Vec::new(),
             prev_vp: Mat4::IDENTITY,
             prev_p: (1.0, 1.0),
             prev_near: NEAR,
@@ -5595,6 +5606,21 @@ impl State {
             Action::ToggleOcclusion => self.occlusion = !self.occlusion,
             Action::ToggleCtrlV2 => self.ctrl_v2 = !self.ctrl_v2,
             Action::ToggleSageCaps => self.sage_caps_on = !self.sage_caps_on,
+            Action::ToggleJournalUndo => {
+                self.journal_on = !self.journal_on;
+                if self.journal_on && self.journal_buf.is_none() {
+                    self.journal_buf = Some(self.device.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("journal"),
+                        size: stroke_journal::JOURNAL_BUDGET,
+                        usage: wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST,
+                        mapped_at_creation: false,
+                    }));
+                }
+                if !self.journal_on {
+                    self.journal.end_stroke();
+                    self.pending_journal.clear();
+                }
+            }
             Action::ToggleBlend025 => self.blend_low = !self.blend_low,
             Action::ToggleDispOne => self.disp_one = !self.disp_one,
             Action::CycleSageMode => self.sage_mode = next_mode(self.sage_mode),
@@ -5808,6 +5834,9 @@ impl State {
         if !(self.sculpt && self.left) && self.undo.in_stroke() {
             self.undo.end_stroke();
         }
+        if !(self.sculpt && self.left) && self.journal.in_stroke() {
+            self.journal.end_stroke();
+        }
         let mut brush_count = 0u32;
         if self.sculpt && self.left {
             if let Some(hit) = self.hover {
@@ -5837,6 +5866,10 @@ impl State {
                     let tile = self.page[pid as usize];
                     if let Some(slot) = self.undo.touch(tile) {
                         self.pending_undo.push((tile, slot));
+                    }
+                    if self.journal_on {
+                        let tw = tile_bytes(self.mesh.disp_res) as u64;
+                        self.journal.touch_tile(tile, tw, &mut self.pending_journal);
                     }
                 }
                 if !list.is_empty() {
@@ -6076,6 +6109,8 @@ impl State {
             ui.textc(px, y + 7.0, 10.0, &sage_mode_hud_line(self.sage_mode), dim);
             y += 18.0;
             ui.textc(px, y + 7.0, 10.0, &self.sage_caps_st.hud(self.sage_caps_on, self.mesh.patch_count as usize), dim);
+            y += 18.0;
+            ui.textc(px, y + 7.0, 10.0, &self.journal.hud(self.journal_on), dim);
         }
 
         // view mode switcher
@@ -6264,6 +6299,8 @@ impl State {
             ui.toggle(ix, y, iwr, "SAGE caps (Y)", self.sage_caps_on, Action::ToggleSageCaps, accent);
             y += 30.0;
             ui.toggle(ix, y, iwr, "Patch blend 0.25 (J)", self.blend_low, Action::ToggleBlend025, accent);
+            y += 30.0;
+            ui.toggle(ix, y, iwr, "Journal undo (U)", self.journal_on, Action::ToggleJournalUndo, accent);
         }
 
         // ---------------- BOTTOM PANEL ----------------
@@ -6485,6 +6522,11 @@ impl State {
             }
             for (tile, slot) in std::mem::take(&mut self.pending_undo) {
                 enc.copy_buffer_to_buffer(&self.mesh.disp, tile as u64 * tw, &self.undo_buf, slot as u64 * tw, tw);
+            }
+            if let Some(jb) = self.journal_buf.as_ref() {
+                for c in std::mem::take(&mut self.pending_journal) {
+                    enc.copy_buffer_to_buffer(&self.mesh.disp, c.src, jb, c.dst, c.bytes);
+                }
             }
         }
         if brush_count > 0 {
@@ -6763,6 +6805,7 @@ impl ApplicationHandler for App {
                         KeyCode::KeyV => s.apply(Action::ToggleVsync),
                         KeyCode::KeyK => s.apply(Action::ToggleCtrlV2),
                         KeyCode::KeyY => s.apply(Action::ToggleSageCaps),
+                        KeyCode::KeyU => s.apply(Action::ToggleJournalUndo),
                         KeyCode::KeyM => s.apply(Action::CycleSageMode),
                         KeyCode::KeyJ => s.apply(Action::ToggleBlend025),
                         KeyCode::KeyI => s.apply(Action::ToggleDispOne),
