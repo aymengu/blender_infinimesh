@@ -90,6 +90,7 @@ mod ui_menu_draw;
 mod ui_menubar;
 #[allow(dead_code)]
 mod ui_state;
+mod ui_layout;
 const OVERLAY_CAP: usize = 524_288;
 const STAT_BASE: usize = 50;
 const ARGS_U32: usize = 56;
@@ -5772,13 +5773,9 @@ impl State {
         let ui_w = w / kui;
         let ui_h = h / kui;
         let (lw, rw) = self.split.widths(ui_w, (ui_w * 0.19).clamp(230.0, 280.0), (ui_w * 0.215).clamp(250.0, 310.0));
-        let menu_h = 32.0f32;
-        let status_h = 26.0f32;
-        let bottom_h = 232.0f32;
-        let vx_l = lw;
-        let vy_l = menu_h;
-        let vw_l = (ui_w - lw - rw).max(64.0);
-        let vh_l = (ui_h - menu_h - status_h - bottom_h).max(100.0);
+        let areas = ui_layout::compute(ui_w, ui_h, lw, rw);
+        let (menu_h, status_h) = (ui_layout::TOPBAR_H, ui_layout::STATUS_H);
+        let (vx_l, vy_l, vw_l, vh_l) = (areas.viewport.x, areas.viewport.y, areas.viewport.w, areas.viewport.h);
         let vx = (vx_l * kui).round().min(w - 1.0);
         let vy = (vy_l * kui).round().min(h - 1.0);
         let vw = ((vx_l + vw_l) * kui).round().min(w).max(vx + 1.0) - vx;
@@ -6044,7 +6041,7 @@ impl State {
             let b = ui.c(theme::VIEWPORT_BG, 1.0);
             wgpu::Color { r: b[0] as f64, g: b[1] as f64, b: b[2] as f64, a: 1.0 }
         };
-        let top = menu_h;
+        let top = vy_l;
         let bot = ui_h - status_h;
 
         // brush ring (inside viewport, drawn first so panels cover overflow)
@@ -6434,15 +6431,17 @@ impl State {
         {
             ui.fill(0.0, 0.0, ui_w, menu_h, panel, 1.0);
             ui.fill(0.0, menu_h - 1.0, ui_w, 1.0, brd, 1.0);
-            ui.fill(12.0, 11.0, 10.0, 10.0, accent, 1.0);
-            ui.textc(30.0, 16.0, 12.0, "INFINIMESH", txt);
+            ui.fill(12.0, menu_h / 2.0 - 5.0, 10.0, 10.0, accent, 1.0);
+            ui.textc(30.0, menu_h / 2.0, 12.0, "INFINIMESH", txt);
             let mx = 30.0 + ui.tw("INFINIMESH", 12.0) + 16.0;
             let mpos = (self.mouse.0 / kui, self.mouse.1 / kui);
             ui_menu_draw::draw(&mut ui, &mut self.menu, mx, menu_h, mpos);
             let gpu = self.gpu_name.clone();
             let gw = ui.tw(&gpu, 11.0);
-            ui.textr(ui_w - 12.0, 16.0, 11.0, &gpu, dim);
-            ui.fill(ui_w - 12.0 - gw - 8.0 - 6.0, 13.0, 6.0, 6.0, accent, 1.0);
+            ui.textr(ui_w - 12.0, menu_h / 2.0, 11.0, &gpu, dim);
+            ui.fill(ui_w - 12.0 - gw - 8.0 - 6.0, menu_h / 2.0 - 3.0, 6.0, 6.0, accent, 1.0);
+            let tx = self.menu.lay.titles.last().map_or(mx, |t| t.0 + t.1) + 24.0;
+            ui_layout::draw(&mut ui, &areas, tx, 0, 0);
         }
 
         // ---------------- STATUS BAR ----------------
