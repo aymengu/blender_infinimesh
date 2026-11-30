@@ -284,3 +284,46 @@ mod queue_health_tests {
         assert_eq!(queue_health_line(QueueHealth::Ok), "cull queue ok");
     }
 }
+
+/// Next (rounds, capacity) for the node queue after a frame with health `h`. Grows x2 only on the limiting resource
+/// (QueueFull -> capacity, RoundsExhausted -> rounds), never above `max_rounds` / `max_cap`, never shrinks; capacity stays 4-aligned
+/// (as `resize_queue` masks with `!3`). Other health values keep the sizes. Pure; not wired.
+#[allow(dead_code)]
+pub(crate) fn suggest_queue_growth(h: QueueHealth, rounds: u32, cap: u32, max_rounds: u32, max_cap: u32) -> (u32, u32) {
+    let max_cap = max_cap & !3;
+    match h {
+        QueueHealth::QueueFull => ((rounds), (cap.saturating_mul(2).max(4) & !3).min(max_cap).max(cap)),
+        QueueHealth::RoundsExhausted => (rounds.saturating_mul(2).max(1).min(max_rounds).max(rounds), cap),
+        _ => (rounds, cap),
+    }
+}
+
+#[cfg(test)]
+mod queue_growth_tests {
+    use super::*;
+
+    #[test]
+    fn grows_only_the_limiting_resource() {
+        assert_eq!(suggest_queue_growth(QueueHealth::QueueFull, 6, 1000, 16, 1 << 20), (6, 2000));
+        assert_eq!(suggest_queue_growth(QueueHealth::RoundsExhausted, 6, 1000, 16, 1 << 20), (12, 1000));
+        assert_eq!(suggest_queue_growth(QueueHealth::Ok, 6, 1000, 16, 1 << 20), (6, 1000));
+        assert_eq!(suggest_queue_growth(QueueHealth::ListFull, 6, 1000, 16, 1 << 20), (6, 1000));
+    }
+
+    #[test]
+    fn clamps_to_limits_and_never_shrinks() {
+        assert_eq!(suggest_queue_growth(QueueHealth::QueueFull, 6, 1000, 16, 1500), (6, 1500));
+        assert_eq!(suggest_queue_growth(QueueHealth::QueueFull, 6, 2000, 16, 1500), (6, 2000));
+        assert_eq!(suggest_queue_growth(QueueHealth::RoundsExhausted, 10, 8, 12, 64), (12, 8));
+        assert_eq!(suggest_queue_growth(QueueHealth::RoundsExhausted, 20, 8, 12, 64), (20, 8));
+    }
+
+    #[test]
+    fn capacity_alignment_and_saturation() {
+        let (_, c) = suggest_queue_growth(QueueHealth::QueueFull, 1, 1001, 8, 4099);
+        assert_eq!(c % 4, 0);
+        assert_eq!(suggest_queue_growth(QueueHealth::QueueFull, 1, u32::MAX, 8, u32::MAX).1, u32::MAX);
+        assert_eq!(suggest_queue_growth(QueueHealth::RoundsExhausted, 0, 4, 8, 64).0, 1);
+        assert_eq!(suggest_queue_growth(QueueHealth::QueueFull, 1, 0, 8, 64).1, 4);
+    }
+}
