@@ -106,3 +106,48 @@ mod tile_pool_tests {
         assert_eq!(TilePool::new(0).alloc(), None);
     }
 }
+
+/// Up to `need` tile indices to evict, least recently used first (smallest `last_used`, ties by lower index), never a tile
+/// whose `pinned` flag is set. Returns fewer when not enough unpinned tiles exist. `pinned` shorter than `last_used`
+/// counts missing entries as unpinned.
+pub(crate) fn pick_victims(last_used: &[u32], pinned: &[bool], need: usize) -> Vec<u32> {
+    if need == 0 {
+        return Vec::new();
+    }
+    let mut c: Vec<(u32, u32)> = last_used
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| !pinned.get(*i).copied().unwrap_or(false))
+        .map(|(i, &t)| (t, i as u32))
+        .collect();
+    c.sort_unstable();
+    c.into_iter().take(need).map(|(_, i)| i).collect()
+}
+
+#[cfg(test)]
+mod tile_lru_tests {
+    use super::*;
+
+    #[test]
+    fn oldest_first_with_tie_by_index() {
+        assert_eq!(pick_victims(&[5, 1, 3, 1], &[false; 4], 3), vec![1, 3, 2]);
+    }
+
+    #[test]
+    fn skips_pinned() {
+        assert_eq!(pick_victims(&[5, 1, 3, 1], &[false, true, false, false], 2), vec![3, 2]);
+    }
+
+    #[test]
+    fn fewer_when_not_enough_and_zero_need() {
+        assert_eq!(pick_victims(&[1, 2], &[true, false], 5), vec![1]);
+        assert!(pick_victims(&[1, 2], &[false, false], 0).is_empty());
+        assert!(pick_victims(&[], &[], 3).is_empty());
+        assert!(pick_victims(&[1, 2], &[true, true], 2).is_empty());
+    }
+
+    #[test]
+    fn short_pinned_slice_counts_as_unpinned() {
+        assert_eq!(pick_victims(&[9, 2, 4], &[true], 2), vec![1, 2]);
+    }
+}
