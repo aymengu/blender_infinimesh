@@ -54,3 +54,67 @@ pub(crate) fn obj_line(line: &str, pos: &mut Vec<Vec3>, faces: &mut Vec<Vec<u32>
         _ => {}
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(text: &str) -> (Vec<Vec3>, Vec<Vec<u32>>) {
+        let (mut p, mut f) = (Vec::new(), Vec::new());
+        for l in text.lines() {
+            obj_line(l, &mut p, &mut f);
+        }
+        (p, f)
+    }
+
+    #[test]
+    fn vertex_and_face_lines() {
+        let (p, f) = parse("v 0 0 0\nv 1 0 0\nv 1 1 0\nf 1 2 3\n");
+        assert_eq!(p, vec![Vec3::ZERO, Vec3::X, Vec3::new(1.0, 1.0, 0.0)]);
+        assert_eq!(f, vec![vec![0, 1, 2]]);
+    }
+
+    #[test]
+    fn slash_forms_use_first_index() {
+        let (_, f) = parse("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1/1/1 2//2 3/3 4\n");
+        assert_eq!(f, vec![vec![0, 1, 2, 3]]);
+    }
+
+    #[test]
+    fn negative_indices_are_relative() {
+        let (_, f) = parse("v 0 0 0\nv 1 0 0\nv 1 1 0\nf -3 -2 -1\n");
+        assert_eq!(f, vec![vec![0, 1, 2]]);
+    }
+
+    #[test]
+    fn comments_blank_and_unknown_lines_ignored() {
+        let (p, f) = parse("# comment\n\nvn 0 0 1\nvt 0 0\no name\ns off\nv 1 2 3\n");
+        assert_eq!(p, vec![Vec3::new(1.0, 2.0, 3.0)]);
+        assert!(f.is_empty());
+    }
+
+    #[test]
+    fn bad_vertices_and_faces_are_dropped() {
+        let (p, f) = parse("v 1 2\nv a b c\nv 0 0 0\nv 1 0 0\nf 1 2\nf 1 2 9\nf 1 x 2\n");
+        assert_eq!(p.len(), 2);
+        assert!(f.is_empty());
+    }
+
+    #[test]
+    fn load_str_without_geometry_is_error() {
+        assert!(load_obj_str("").is_err());
+        assert!(load_obj_str("v 0 0 0\nv 1 0 0\nv 0 1 0\n").is_err());
+    }
+
+    #[test]
+    fn load_str_quad_and_triangle() {
+        let q = load_obj_str("v 0 0 0\nv 2 0 0\nv 2 2 0\nv 0 2 0\nf 1 2 3 4\n").unwrap();
+        assert!(!q.quads.is_empty());
+        assert!(q.quads.iter().flatten().all(|&i| (i as usize) < q.pos.len()));
+        assert!(q.pos.iter().all(|p| p.length() <= 1.0 + 1e-5), "normalised to unit sphere");
+        let t = load_obj_str("v 0 0 0\nv 2 0 0\nv 0 2 0\nf 1 2 3\n").unwrap();
+        assert!(!t.quads.is_empty());
+        assert!(t.quads.iter().flatten().all(|&i| (i as usize) < t.pos.len()));
+        assert_eq!(t.nrm.len(), t.pos.len());
+    }
+}
