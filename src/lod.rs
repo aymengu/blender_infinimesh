@@ -223,3 +223,64 @@ mod disp_taps_hud_tests {
         assert_eq!(disp_taps_hud_line(true), "disp taps/vtx 16 (x5.0 fewer)");
     }
 }
+
+/// Health of the node-queue culling pass from the STAT counters (STAT+4 queue full, STAT+5 nodes left after the last round,
+/// STAT+3 tiles dropped because a level list was full). Pure; not wired.
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum QueueHealth {
+    Ok,
+    ListFull,
+    QueueFull,
+    RoundsExhausted,
+}
+
+/// Priority: a full queue loses nodes (worst, geometry vanishes), then unfinished rounds, then full lists, else Ok.
+#[allow(dead_code)]
+pub(crate) fn classify_queue(stat4_queue_full: u32, stat5_nodes_left: u32, stat3_dropped: u32) -> QueueHealth {
+    if stat4_queue_full > 0 {
+        QueueHealth::QueueFull
+    } else if stat5_nodes_left > 0 {
+        QueueHealth::RoundsExhausted
+    } else if stat3_dropped > 0 {
+        QueueHealth::ListFull
+    } else {
+        QueueHealth::Ok
+    }
+}
+
+/// HUD text for a queue health value.
+#[allow(dead_code)]
+pub(crate) fn queue_health_line(h: QueueHealth) -> &'static str {
+    match h {
+        QueueHealth::Ok => "cull queue ok",
+        QueueHealth::ListFull => "cull lists full",
+        QueueHealth::QueueFull => "cull queue FULL",
+        QueueHealth::RoundsExhausted => "cull rounds exhausted",
+    }
+}
+
+#[cfg(test)]
+mod queue_health_tests {
+    use super::*;
+
+    #[test]
+    fn classify_each_case_and_priority() {
+        assert_eq!(classify_queue(0, 0, 0), QueueHealth::Ok);
+        assert_eq!(classify_queue(0, 0, 5), QueueHealth::ListFull);
+        assert_eq!(classify_queue(0, 3, 5), QueueHealth::RoundsExhausted);
+        assert_eq!(classify_queue(1, 3, 5), QueueHealth::QueueFull);
+        assert_eq!(classify_queue(2, 0, 0), QueueHealth::QueueFull);
+    }
+
+    #[test]
+    fn hud_lines_distinct() {
+        let all = [QueueHealth::Ok, QueueHealth::ListFull, QueueHealth::QueueFull, QueueHealth::RoundsExhausted];
+        for (i, a) in all.iter().enumerate() {
+            for b in &all[i + 1..] {
+                assert_ne!(queue_health_line(*a), queue_health_line(*b));
+            }
+        }
+        assert_eq!(queue_health_line(QueueHealth::Ok), "cull queue ok");
+    }
+}
