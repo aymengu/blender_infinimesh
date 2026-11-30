@@ -327,3 +327,69 @@ mod queue_growth_tests {
         assert_eq!(suggest_queue_growth(QueueHealth::QueueFull, 1, 0, 8, 64).1, 4);
     }
 }
+
+/// Peak number of nodes one queue round can hold: round 0 has `patches` nodes, and each round a fraction `split_fraction`
+/// (clamped to [0,1], NaN = 0) of them splits into 4 children, so round r holds patches * (4 * f)^r. Returns the maximum over
+/// `rounds` + 1 frontiers, saturating at u64::MAX. Sizing aid for `node_queue_capacity`; pure, not wired.
+#[allow(dead_code)]
+pub(crate) fn expected_nodes(patches: u32, split_fraction: f32, rounds: u32) -> u64 {
+    let f = if split_fraction.is_nan() { 0.0 } else { split_fraction.clamp(0.0, 1.0) } as f64;
+    let growth = 4.0 * f;
+    let mut cur = patches as f64;
+    let mut peak = cur;
+    for _ in 0..rounds.min(64) {
+        cur *= growth;
+        if cur > peak {
+            peak = cur;
+        }
+        if cur == 0.0 {
+            break;
+        }
+    }
+    if peak >= u64::MAX as f64 { u64::MAX } else { peak.ceil() as u64 }
+}
+
+#[cfg(test)]
+mod queue_nodes_tests {
+    use super::*;
+
+    #[test]
+    fn zero_cases() {
+        assert_eq!(expected_nodes(0, 0.5, 10), 0);
+        assert_eq!(expected_nodes(1000, 0.0, 10), 1000);
+        assert_eq!(expected_nodes(1000, f32::NAN, 10), 1000);
+        assert_eq!(expected_nodes(1000, 0.9, 0), 1000);
+    }
+
+    #[test]
+    fn shrinking_frontier_peaks_at_round_zero() {
+        // 4 * 0.25 = 1.0 (flat) and 4 * 0.1 < 1: peak stays the patch count.
+        assert_eq!(expected_nodes(240_000, 0.25, 8), 240_000);
+        assert_eq!(expected_nodes(240_000, 0.1, 8), 240_000);
+    }
+
+    #[test]
+    fn growing_frontier_and_monotone() {
+        // growth 2.0 (f = 0.5): 100 * 2^3 = 800.
+        assert_eq!(expected_nodes(100, 0.5, 3), 800);
+        let mut prev = 0;
+        for r in 0..10 {
+            let v = expected_nodes(100, 0.6, r);
+            assert!(v >= prev);
+            prev = v;
+        }
+        let mut prev = 0;
+        for p in [1u32, 10, 1000, 100_000] {
+            let v = expected_nodes(p, 0.6, 5);
+            assert!(v >= prev);
+            prev = v;
+        }
+    }
+
+    #[test]
+    fn saturates_and_clamps() {
+        assert_eq!(expected_nodes(u32::MAX, 5.0, 64), u64::MAX);
+        assert_eq!(expected_nodes(10, 5.0, 2), expected_nodes(10, 1.0, 2));
+        assert_eq!(expected_nodes(10, -1.0, 2), 10);
+    }
+}
