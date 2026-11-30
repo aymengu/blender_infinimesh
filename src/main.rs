@@ -1057,6 +1057,7 @@ enum Action {
     ToggleCtrlV2,
     ToggleSageCaps,
     ToggleBlend025,
+    ToggleDispOne,
     CycleSageMode,
     ToggleCull,
     CycleBrush,
@@ -1231,6 +1232,11 @@ mod encode_hud_line_tests {
 #[allow(dead_code)]
 fn cfg4_for(low: bool) -> [f32; 4] {
     [blend_for(low), 0.0, 0.0, 0.0]
+}
+
+/// `cfg4` with y = 1 selecting the single-footprint displacement path in `vs_core` (key I, default off, 16 taps instead of 80).
+fn cfg4_with_disp(low: bool, one: bool) -> [f32; 4] {
+    [blend_for(low), if one { 1.0 } else { 0.0 }, 0.0, 0.0]
 }
 
 /// CPU mirror of `eval_nrm` in src/common.wgsl: normalised bilinear blend of the corner normals.
@@ -3674,6 +3680,7 @@ struct State {
     sage_caps_st: sage_caps::CapsState,
     /// SAGE: draw patches with blend 0.25 instead of 0.75 (default off)
     blend_low: bool,
+    disp_one: bool,
     ctrl_dq: f64,
     ctrl_step: f32,
     cs_seed: wgpu::ComputePipeline,
@@ -4309,6 +4316,7 @@ impl State {
             sage_caps_on: false,
             sage_caps_st: Default::default(),
             blend_low: false,
+            disp_one: false,
             ctrl_dq: 0.0,
             ctrl_step: 0.0,
             cs_seed,
@@ -5582,6 +5590,7 @@ impl State {
             Action::ToggleCtrlV2 => self.ctrl_v2 = !self.ctrl_v2,
             Action::ToggleSageCaps => self.sage_caps_on = !self.sage_caps_on,
             Action::ToggleBlend025 => self.blend_low = !self.blend_low,
+            Action::ToggleDispOne => self.disp_one = !self.disp_one,
             Action::CycleSageMode => self.sage_mode = next_mode(self.sage_mode),
             Action::TogglePhase2 => {
                 self.phase2 = !self.phase2;
@@ -5950,7 +5959,7 @@ impl State {
             ],
             cfg3: [self.mesh.list_cap as f32, TILE_LEVEL as f32, self.q_cap as f32, if self.phase2 { 1.0 } else { 0.0 }],
             vpr: [vx / w, vy / h, vw / w, vh / h],
-            cfg4: cfg4_for(self.blend_low),
+            cfg4: cfg4_with_disp(self.blend_low, self.disp_one),
         };
         self.update_sage_caps(eye, vh);
         self.queue.write_buffer(&self.uniform_buf, 0, bytemuck::bytes_of(&uni));
@@ -6750,6 +6759,7 @@ impl ApplicationHandler for App {
                         KeyCode::KeyY => s.apply(Action::ToggleSageCaps),
                         KeyCode::KeyM => s.apply(Action::CycleSageMode),
                         KeyCode::KeyJ => s.apply(Action::ToggleBlend025),
+                        KeyCode::KeyI => s.apply(Action::ToggleDispOne),
                         KeyCode::KeyC => s.apply(Action::ToggleCull),
                         KeyCode::KeyR => s.cam = Camera::new(),
                         KeyCode::Home => s.menu_run(ui_menu_draw::Cmd::FrameAll),
