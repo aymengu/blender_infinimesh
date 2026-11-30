@@ -79,6 +79,8 @@ mod ui_editor_type;
 mod ui_nav_gizmo;
 #[allow(dead_code)]
 mod ui_menubar;
+#[allow(dead_code)]
+mod ui_state;
 const OVERLAY_CAP: usize = 524_288;
 const STAT_BASE: usize = 50;
 const ARGS_U32: usize = 56;

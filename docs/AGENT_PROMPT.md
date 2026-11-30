@@ -29,6 +29,13 @@ In every shell: `export PATH=/tmp/mamba/envs/rs/bin:$PATH CARGO_TARGET_DIR=/tmp/
 - Reproduce Blender's **appearance and behaviour** (layout, theme, widgets, shortcuts, navigation, workflow) from screenshots, the public manual and the owner's description. **Do not read, copy, translate or port Blender source code** (it is GPL; this project is not). Write original code. No Blender name/logo/assets in the app.
 - Font = Inter (OFL, already bundled). Colors only via `src/theme.rs`. Compare against screenshots the owner provides; when unsure, ask in the issue instead of guessing.
 
+## UI reference (binding): `Blender 6.0 UI.html`
+- The file `Blender 6.0 UI.html` in the repo root is the single visual and behavioural spec for the app UI. The app UI must look and function exactly like it: layout, areas, header/menu bars, toolbar, properties tabs, outliner, timeline, status bar, spacing, sizes, radii, icons, fonts, colors, hover/press/active/disabled states, dropdowns, tooltips, shortcuts, and every interaction the page shows.
+- Use the HTML only as a UI spec: read its markup, CSS values, and interaction behaviour to copy measurements and colors into `src/theme.rs` and into native widgets. Do NOT port its JavaScript or any algorithm; do not embed or render HTML in the app. Write original Rust code.
+- Order of work: (1) general look and theme (`src/theme.rs`: palette, sizes, radii, fonts), (2) layout and areas, (3) widgets and states, (4) per-editor panels, (5) behaviour wiring.
+- Every UI PR names the HTML section it matches under `## Code read and changed` (e.g. `Blender 6.0 UI.html: .header, .tabs`) and states how the owner can compare it side by side. If the page is ambiguous or lacks something, ask in the issue; never invent a different look.
+- A UI PR is not done if any element differs from the HTML in size, color, spacing, or behaviour.
+
 ## Focus
 Each PR must be something the owner can see or measure: a UI element that looks like Blender's **and works** (click, drag, keyboard), a missing feature, a broken button/panel fixed, or a performance gain with numbers. Order: (1) make everything that exists work like Blender (buttons, panels, viewport navigation, shading, overlays), (2) review the UI against Blender's layout and fix gaps, (3) performance: faster viewport, millions of polygons, no per-frame allocations or GPU stalls, (4) then new features with UI first, then function. Pure logic gets unit tests; risky GPU work goes behind a runtime toggle.
 
