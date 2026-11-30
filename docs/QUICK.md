@@ -39,3 +39,10 @@ start N | checkpoint PR --step 2/5 --done .. --next .. | check | ready PR | diff
 
 ## Planning (only when `next` says PLAN)
 `plan-next` prints the next roadmap area + candidate files. Skim `docs/ARCHITECTURE.md` and the named functions, write spec.json (3-8 children, size S/M, real paths, testable acceptance), `new-issues spec.json`.
+
+## UI reference (binding): `Blender 6.0 UI.html`
+- The file `Blender 6.0 UI.html` in the repo root is the single visual and behavioural spec for the app UI. The app UI must look and function exactly like it: layout, areas, header/menu bars, toolbar, properties tabs, outliner, timeline, status bar, spacing, sizes, radii, icons, fonts, colors, hover/press/active/disabled states, dropdowns, tooltips, shortcuts, and every interaction the page shows.
+- Use the HTML only as a UI spec: read its markup, CSS values, and interaction behaviour to copy measurements and colors into `src/theme.rs` and into native widgets. Do NOT port its JavaScript or any algorithm; do not embed or render HTML in the app. Write original Rust code.
+- Order of work: (1) general look and theme (`src/theme.rs`: palette, sizes, radii, fonts), (2) layout and areas, (3) widgets and states, (4) per-editor panels, (5) behaviour wiring.
+- Every UI PR names the HTML section it matches under `## Code read and changed` (e.g. `Blender 6.0 UI.html: .header, .tabs`) and states how the owner can compare it side by side. If the page is ambiguous or lacks something, ask in the issue; never invent a different look.
+- A UI PR is not done if any element differs from the HTML in size, color, spacing, or behaviour.
