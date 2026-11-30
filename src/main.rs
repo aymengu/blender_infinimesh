@@ -47,6 +47,7 @@ mod obj;
 use obj::*;
 mod lod;
 mod disp_ref;
+mod tile_pool;
 use lod::*;
 mod view_nav;
 #[allow(dead_code)]
